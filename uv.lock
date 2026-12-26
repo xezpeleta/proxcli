@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.10"
 
 [[package]]
@@ -254,7 +254,7 @@ wheels = [
 
 [[package]]
 name = "proxcli"
-version = "0.20.0"
+version = "0.24.0"
 source = { editable = "." }
 dependencies = [
     { name = "httpx" },

@@ -5,6 +5,23 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Fixed
+- `task log` prints the whole log. It stopped after 50 lines, so the error at
+  the end of a long log was missing.
+- `task log` ends with 1 when the log cannot be read, and `task log --follow`
+  also when the task failed.
+- `cluster log --follow` and `ceph log --follow` report errors such as 403.
+  They retried forever without a message.
+- `storage status` and `storage content` find the node by themselves; without
+  `--node` they always failed. For a local storage that several nodes have,
+  they ask for `--node`.
+- `storage show` uses the right endpoint.
+- `--dry-run` without `--node` shows the real request, with `<node>` in the
+  path, not "VM 100 not found".
+- `--dry-run vm disk import --url` no longer downloads the image.
+
 ## [0.24.0] - 2026-12-26
 
 ### Security

@@ -120,4 +120,5 @@ The version string is read from `importlib.metadata.version('proxcli')` — neve
 - Package name: `proxcli`
 - CLI binary: `proxmox`
 - Publish via `uv publish --token $PYPI_TOKEN`
-- CI auto-publishes on push to `main` (after lint + test + build)
+- CI auto-publishes when a GitHub release is created (after lint + test + build); a push to `main` only runs the checks
+- After changing the version in `pyproject.toml`, run `uv lock` and commit `uv.lock` too
