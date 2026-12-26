@@ -27,17 +27,18 @@ function Hero() {
       <div className="max-w-7xl mx-auto px-6 relative z-10">
         <div className="max-w-3xl">
           <h1 className="text-4xl md:text-6xl font-bold leading-tight mb-6">
-            proxcli,
+            The Proxmox VE
             <br />
-            <span className="text-tertiary">a tool for</span>
+            <span className="text-tertiary">command line for</span>
           </h1>
           <div className="mb-8 -mt-2 overflow-hidden" style={{ height: 'clamp(100px, 16vw, 170px)' }}>
             <SplitFlapAgent />
           </div>
           <p className="text-lg md:text-xl text-muted max-w-2xl mb-8 leading-relaxed">
-            Manage Proxmox VE from the terminal, or let your AI agent do it
-            without giving it root: a token with limited roles, a preview of
-            every change, and backups it cannot delete.
+            With proxcli, your AI agent can manage a single Proxmox node or a
+            whole cluster, and so can you. It does not need root: it gets a
+            token with limited roles, a preview of every change, and backups
+            it cannot delete.
             <code className="text-tertiary font-mono mx-1">uv tool install proxcli</code>
             and you&apos;re ready to go.
           </p>
@@ -226,7 +227,7 @@ function AgentSafety() {
   return (
     <section id="agents" className="py-24">
       <div className="max-w-7xl mx-auto px-6">
-        <SectionTitle icon={Bot}>Let an agent help, without giving it root</SectionTitle>
+        <SectionTitle icon={Bot}>Let an agent manage your Proxmox, without giving it root</SectionTitle>
         <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
           {points.map((p) => (
             <Card key={p.title} icon={p.icon} title={p.title}>{p.text}</Card>
@@ -640,7 +641,7 @@ function Footer() {
               <Terminal className="w-5 h-5 text-tertiary" />
               <span className="text-white font-bold text-lg">proxcli</span>
             </div>
-            <p className="text-sm">Proxmox VE CLI — for humans &amp; agents</p>
+            <p className="text-sm">Proxmox VE CLI — for AI agents &amp; humans</p>
           </div>
           <div className="flex items-center gap-4">
             <a href={REPO_URL} className="hover:text-white transition-colors">

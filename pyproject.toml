@@ -1,7 +1,7 @@
 [project]
 name = "proxcli"
 version = "0.26.0"
-description = "A CLI tool to interact with Proxmox VE nodes and clusters via the REST API"
+description = "Command-line tool for AI agents and humans to manage a Proxmox VE node or cluster"
 readme = "README.md"
 authors = [
     { name = "Xabi Ezpeleta", email = "xezpeleta@gmail.com" }

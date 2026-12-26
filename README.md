@@ -1,10 +1,10 @@
 # proxcli
 
-A CLI tool to interact with [Proxmox VE](https://www.proxmox.com/) nodes and clusters via the REST API.
+A command-line tool for AI agents and humans to manage a [Proxmox VE](https://www.proxmox.com/) node or cluster.
 
 Designed to be easy for humans (table output, ergonomic flags) and AI agents (structured JSON, strict exit codes, `--dry-run`). Provides a higher-level abstraction over the raw Proxmox API.
 
-**Let an agent help, without giving it root:** a token with its own limited roles, `--dry-run` to preview every change, and backups that the default token cannot delete.
+**Let an agent manage your Proxmox, without giving it root:** a token with its own limited roles, `--dry-run` to preview every change, and backups that the default token cannot delete.
 
 ```bash
 uv tool install proxcli
