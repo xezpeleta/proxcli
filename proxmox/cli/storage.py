@@ -5,6 +5,8 @@ from __future__ import annotations
 import argparse
 
 from proxmox.client.client import ProxmoxClient
+from proxmox.client.exceptions import ProxmoxError
+from proxmox.utils.helpers import DRY_RUN_NODE
 
 
 def register_storage_parser(subparsers: argparse._SubParsersAction) -> None:
@@ -55,30 +57,36 @@ def _st_list(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
 
 
 def _st_show(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    return client.get(f"/storage/{args.storage_name}/status")
+    return client.get(f"/storage/{args.storage_name}")
 
 
-def _resolve_storage_node(client: ProxmoxClient, storage: str) -> str | None:
-    """Find which node a storage belongs to."""
-    try:
-        storages = client.get("/storage")
-        if isinstance(storages, list):
-            for s in storages:
-                if isinstance(s, dict) and s.get("storage") == storage:
-                    return s.get("node")
-        elif isinstance(storages, dict):
-            for s in storages.get("data", []):
-                if isinstance(s, dict) and s.get("storage") == storage:
-                    return s.get("node")
-    except Exception:
-        pass
-    return None
+def _resolve_storage_node(client: ProxmoxClient, storage: str) -> str:
+    """Find a node where a storage can be queried.
+
+    A shared storage has the same content on every node, so any will do. A
+    local one is different on each node: with several, the user must choose.
+    """
+    resources = client.get("/cluster/resources", params={"type": "storage"})
+    if client.dry_run:
+        return DRY_RUN_NODE
+    found = [
+        r for r in (resources if isinstance(resources, list) else [])
+        if isinstance(r, dict) and r.get("storage") == storage and r.get("node")
+    ]
+    if not found:
+        raise ProxmoxError(f"Storage '{storage}' not found on any node")
+    if len(found) > 1 and not found[0].get("shared"):
+        nodes = ", ".join(sorted(r["node"] for r in found))
+        raise ProxmoxError(
+            f"Storage '{storage}' is local to each node. Use --node with one of: {nodes}"
+        )
+    # Prefer a node where it is online
+    found.sort(key=lambda r: r.get("status") != "available")
+    return found[0]["node"]
 
 
 def _st_content(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
     node = args.node or _resolve_storage_node(client, args.storage_name)
-    if not node:
-        return {"error": f"Could not determine node for storage '{args.storage_name}'"}
     return client.get(f"/nodes/{node}/storage/{args.storage_name}/content")
 
 
@@ -93,9 +101,4 @@ def _st_upload(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 def _st_status(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     node = args.node or _resolve_storage_node(client, args.storage_name)
-    if not node:
-        return {
-            "error": f"Could not determine node for storage '{args.storage_name}'. "
-                     "Use --node <name> to specify the node."
-        }
     return client.get(f"/nodes/{node}/storage/{args.storage_name}/status")

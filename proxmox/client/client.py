@@ -11,7 +11,7 @@ from typing import Any
 import httpx
 
 from proxmox.client.auth import AuthManager
-from proxmox.client.exceptions import AuthError, ProxmoxAPIError
+from proxmox.client.exceptions import AuthError, ProxmoxAPIError, ProxmoxError
 from proxmox.utils.helpers import attach_node
 from proxmox.utils.logging import log_error
 from proxmox.utils.redact import redact_body, redact_headers
@@ -38,6 +38,12 @@ def _log_line(entry: dict) -> str:
     msg = entry.get("msg", "")
     parts.append(msg)
     return " ".join(parts)
+
+
+def _task_warnings(exitstatus: str) -> int | None:
+    """Return N for ``WARNINGS: N``, the status of a task that did finish."""
+    match = re.fullmatch(r"WARNINGS: (\d+)", exitstatus)
+    return int(match.group(1)) if match else None
 
 
 class ProxmoxClient:
@@ -79,6 +85,11 @@ class ProxmoxClient:
         self.dry_run_simulated = False
         # Nodes that could not be queried while listing across the cluster.
         self.failed_nodes: list[str] = []
+
+    @property
+    def dry_run(self) -> bool:
+        """True if requests are printed, not sent."""
+        return self._dry_run
 
     # ------------------------------------------------------------------
     # Public HTTP methods
@@ -391,13 +402,12 @@ class ProxmoxClient:
                 status["elapsed_ms"] = int((time.monotonic() - started) * 1000)
                 if exitstatus == "OK":
                     return {"data": status, "result": "ok", "upid": upid}
-                # Proxmox reports "WARNINGS: <count>" for a task that did finish
-                warned = re.fullmatch(r"WARNINGS: (\d+)", str(exitstatus))
-                if warned:
+                warnings = _task_warnings(str(exitstatus))
+                if warnings is not None:
                     return {
                         "data": status,
                         "result": "ok",
-                        "warnings": int(warned.group(1)),
+                        "warnings": warnings,
                         "exitstatus": exitstatus,
                         "upid": upid,
                     }
@@ -418,70 +428,67 @@ class ProxmoxClient:
             time.sleep(poll_s)
 
     def stream_task_log(self, upid: str, *, follow: bool = False) -> None:
-        """Stream task log lines to stdout.
+        """Print all the log lines of a task to stdout.
 
-        Args:
-            upid: Task UPID string (e.g. UPID:pve01:00000010:...).
-            follow: If True, keep polling until task exits.
+        With ``follow``, keep polling until the task ends.
+
+        Raises:
+            ProxmoxError: if the log cannot be read or, with ``follow``, if the
+                task failed.
         """
-        import sys
-
         node = self._extract_node_from_upid(upid)
         if not node:
-            print(f"Error: could not extract node from UPID: {upid}", file=sys.stderr)
-            return
+            raise ProxmoxError(f"Could not extract node from UPID: {upid}")
+        task_path = f"/nodes/{node}/tasks/{upid}"
 
         if self._dry_run:
-            self._print_dry_run("GET", f"{self._base_url}/api2/json/nodes/{node}/tasks/{upid}/log", None)
+            self._print_dry_run("GET", f"{self._base_url}/api2/json{task_path}/log", None)
             if follow:
-                print("[dry-run] --follow would poll /tasks/{upid}/status until stopped")
+                print(f"[dry-run] --follow would poll {task_path}/status until stopped")
             return
 
-        start = 0
-        seen_lines: set[int] = set()
+        if not follow:
+            self._print_task_log(task_path, 0)
+            return
 
+        printed = 0
+        failures = 0
         while True:
             try:
-                log_data = self.request("GET", f"/nodes/{node}/tasks/{upid}/log", params={"start": start})
-            except ProxmoxAPIError:
-                if not follow:
-                    break
-                time.sleep(1)
-                continue
-
-            if isinstance(log_data, dict):
-                log_data = log_data.get("data", []) if "data" in log_data else []
-
-            if isinstance(log_data, list):
-                for entry in log_data:
-                    if not isinstance(entry, dict):
-                        continue
-                    n = entry.get("n", 0)
-                    if n in seen_lines:
-                        continue
-                    seen_lines.add(n)
-                    line = entry.get("t", "")
-                    print(line)
-
-            # Check if task is done
-            if follow:
-                try:
-                    status_data = self.request("GET", f"/nodes/{node}/tasks/{upid}/status")
-                    if isinstance(status_data, dict):
-                        status = status_data.get("status")
-                        if status == "stopped":
-                            exit_code = status_data.get("exitstatus")
-                            if exit_code is not None:
-                                print(f"\nTask completed with exit code: {exit_code}")
-                            break
-                except ProxmoxAPIError:
-                    pass
-
-            if not follow:
+                # Status first: once it is stopped, the log is complete
+                status = self.get(f"{task_path}/status")
+                stopped = isinstance(status, dict) and status.get("status") == "stopped"
+                printed = self._print_task_log(task_path, printed, partial=not stopped)
+                failures = 0
+            except ProxmoxAPIError as exc:
+                failures += 1
+                if 400 <= exc.status_code < 500 or failures >= 5:
+                    raise
+                stopped = False
+            if stopped:
                 break
-
-            start = len(seen_lines)
             time.sleep(1)
+
+        exitstatus = str(status.get("exitstatus", ""))
+        print(f"\nTask completed with exit code: {exitstatus}")
+        if exitstatus != "OK" and _task_warnings(exitstatus) is None:
+            raise ProxmoxError(f"Task failed: {exitstatus}")
+
+    def _print_task_log(self, task_path: str, start: int, *, partial: bool = False) -> int:
+        """Print the log from line *start* on and return the number of lines read."""
+        page_size = 500  # the API returns only 50 lines by default
+        while True:
+            lines = self.get(f"{task_path}/log", params={"start": start, "limit": page_size})
+            if not isinstance(lines, list):
+                return start
+            # Proxmox sends this placeholder while the log is still empty
+            if partial and start == 0 and [e.get("t") for e in lines] == ["no content"]:
+                return 0
+            for entry in lines:
+                print(entry.get("t", ""), flush=True)
+            start += len(lines)
+            if len(lines) < page_size:
+                return start
 
     @staticmethod
     def _extract_node_from_upid(upid: str) -> str | None:
@@ -519,9 +526,9 @@ class ProxmoxClient:
             while True:
                 try:
                     data = self.request("GET", path, params=base_params)
-                except ProxmoxAPIError:
-                    if not follow:
-                        break
+                except ProxmoxAPIError as exc:
+                    if not follow or 400 <= exc.status_code < 500:
+                        raise
                     time.sleep(1)
                     continue
 
@@ -548,5 +555,5 @@ class ProxmoxClient:
                     break
 
                 time.sleep(1)
-        except (KeyboardInterrupt, Exception):
+        except KeyboardInterrupt:
             pass

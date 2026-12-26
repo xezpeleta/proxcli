@@ -7,7 +7,7 @@ import argparse
 from proxmox.cli.firewall_helpers import add_firewall_rule_args, build_rule_data
 from proxmox.cli.snapshot_helpers import add_snapshot_create_args, create_snapshot
 from proxmox.client.client import ProxmoxClient
-from proxmox.utils.helpers import attach_node, resolve_vmid, vmid_type
+from proxmox.utils.helpers import attach_node, resolve_guest_node, resolve_vmid, vmid_type
 
 
 def register_container_parser(subparsers: argparse._SubParsersAction) -> None:
@@ -184,22 +184,6 @@ def register_container_parser(subparsers: argparse._SubParsersAction) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-def _resolve_ct_node(client: ProxmoxClient, node: str | None, vmid: int) -> str | None:
-    if node:
-        return node
-    # An API error is raised on purpose: it does not mean "guest not found"
-    resources = client.get("/cluster/resources", params={"type": "vm"})
-    if isinstance(resources, list):
-        for r in resources:
-            if r.get("vmid") == vmid:
-                return r.get("node")
-    return None
-
-
-# ---------------------------------------------------------------------------
 # Command handlers
 # ---------------------------------------------------------------------------
 
@@ -243,7 +227,7 @@ def _ct_list(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
 
 
 def _ct_show(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     result = client.get(f"/nodes/{node}/lxc/{args.vmid}/status/current")
@@ -271,21 +255,21 @@ def _ct_create(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _ct_start(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     return client.post(f"/nodes/{node}/lxc/{args.vmid}/status/start")
 
 
 def _ct_stop(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     return client.post(f"/nodes/{node}/lxc/{args.vmid}/status/stop")
 
 
 def _ct_delete(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     params: dict = {}
@@ -303,7 +287,7 @@ def _ct_ip(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
     """
     from typing import Any
 
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     result = client.get(f"/nodes/{node}/lxc/{args.vmid}/interfaces")
@@ -338,7 +322,7 @@ def _ct_ip(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
 # ---------------------------------------------------------------------------
 
 def _ct_snapshot_list(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     result = client.get(f"/nodes/{node}/lxc/{args.vmid}/snapshot")
@@ -351,14 +335,14 @@ def _ct_snapshot_list(args: argparse.Namespace, client: ProxmoxClient) -> dict |
 
 
 def _ct_snapshot_create(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     return create_snapshot(args, client, node, "lxc")
 
 
 def _ct_snapshot_show(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     # The path without /config only returns an index of its sub-paths
@@ -370,7 +354,7 @@ def _ct_snapshot_show(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _ct_snapshot_rollback(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     result = client.post(
@@ -381,7 +365,7 @@ def _ct_snapshot_rollback(args: argparse.Namespace, client: ProxmoxClient) -> di
 
 
 def _ct_snapshot_delete(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     result = client.delete(
@@ -396,28 +380,28 @@ def _ct_snapshot_delete(args: argparse.Namespace, client: ProxmoxClient) -> dict
 # ---------------------------------------------------------------------------
 
 def _ct_fw_options(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     return client.get(f"/nodes/{node}/lxc/{args.vmid}/firewall/options")
 
 
 def _ct_fw_enable(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     return client.put(f"/nodes/{node}/lxc/{args.vmid}/firewall/options", data={"enable": 1})
 
 
 def _ct_fw_disable(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     return client.put(f"/nodes/{node}/lxc/{args.vmid}/firewall/options", data={"enable": 0})
 
 
 def _ct_fw_policy(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     data: dict = {}
@@ -431,14 +415,14 @@ def _ct_fw_policy(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _ct_fw_rules(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     return client.get(f"/nodes/{node}/lxc/{args.vmid}/firewall/rules")
 
 
 def _ct_fw_rule_add(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     return client.post(f"/nodes/{node}/lxc/{args.vmid}/firewall/rules",
@@ -446,14 +430,14 @@ def _ct_fw_rule_add(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _ct_fw_rule_show(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     return client.get(f"/nodes/{node}/lxc/{args.vmid}/firewall/rules/{args.pos}")
 
 
 def _ct_fw_rule_upd(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     data = {k: v for k, v in build_rule_data(args).items() if v is not None and v != 0}
@@ -461,14 +445,14 @@ def _ct_fw_rule_upd(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _ct_fw_rule_del(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     return client.delete(f"/nodes/{node}/lxc/{args.vmid}/firewall/rules/{args.pos}")
 
 
 def _ct_fw_refs(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
-    node = _resolve_ct_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Container {args.vmid} not found"}
     params: dict | None = {"type": args.type} if args.type else None

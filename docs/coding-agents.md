@@ -148,12 +148,17 @@ sending it to the server:
 
 ```bash
 $ proxmox --dry-run vm start 100
-POST https://192.168.1.10:8006/api2/json/nodes/pve01/qemu/100/status/start
-Headers:
-  Authorization: PVEAPIToken=agent@pve!agent-token=***
-  Accept: application/json
-Body: (none)
+GET https://192.168.1.10:8006/api2/json/cluster/resources
+Headers: {'Authorization': 'PVEAPIToken=agent@pve!agent-token=***'}
+Body: {'content': None}
+POST https://192.168.1.10:8006/api2/json/nodes/<node>/qemu/100/status/start
+Headers: {'Authorization': 'PVEAPIToken=agent@pve!agent-token=***'}
+Body: {'content': None}
+{}
 ```
+
+The first request looks up the node of the VM. A dry-run cannot send it, so the
+next one shows `<node>`. Add `--node pve01` to see the exact path.
 
 This is invaluable for agents because:
 - They can **verify** what they're about to do before doing it

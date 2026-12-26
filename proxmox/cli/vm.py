@@ -8,7 +8,7 @@ from typing import Any
 from proxmox.cli.firewall_helpers import add_firewall_rule_args, build_rule_data
 from proxmox.cli.snapshot_helpers import add_snapshot_create_args, create_snapshot
 from proxmox.client.client import ProxmoxClient
-from proxmox.utils.helpers import attach_node, resolve_vmid, vmid_type
+from proxmox.utils.helpers import attach_node, resolve_guest_node, resolve_vmid, vmid_type
 
 
 def register_vm_parser(subparsers: argparse._SubParsersAction) -> None:
@@ -440,24 +440,6 @@ def register_vm_parser(subparsers: argparse._SubParsersAction) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
-
-def _resolve_node(client: ProxmoxClient, node: str | None, vmid: int) -> str | None:
-    """Resolve which node hosts a given VMID, unless node is already provided."""
-    if node:
-        return node
-    # Try cluster resources lookup
-    # An API error is raised on purpose: it does not mean "guest not found"
-    resources = client.get("/cluster/resources", params={"type": "vm"})
-    if isinstance(resources, list):
-        for r in resources:
-            if r.get("vmid") == vmid:
-                return r.get("node")
-    return None
-
-
-# ---------------------------------------------------------------------------
 # Command handlers
 # ---------------------------------------------------------------------------
 
@@ -505,7 +487,7 @@ def _vm_list(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
 
 
 def _vm_show(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found on any node"}
     resources = client.get(f"/nodes/{node}/qemu/{args.vmid}/status/current")
@@ -524,7 +506,7 @@ def _vm_config(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     """
     from proxmox.cli.vm_spec import clean_vm_config
 
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found on any node"}
     config = client.get(f"/nodes/{node}/qemu/{args.vmid}/config")
@@ -685,7 +667,7 @@ def _encode_spec_values_for_api(data: dict[str, Any]) -> None:
         if any(c in value for c in (":", ",", "=")):
             data[key] = value.replace("=", "%3D").replace(":", "%3A").replace(",", "%2C")
 def _vm_start(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     result = client.post(f"/nodes/{node}/qemu/{args.vmid}/status/start")
@@ -693,7 +675,7 @@ def _vm_start(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _vm_stop(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     result = client.post(f"/nodes/{node}/qemu/{args.vmid}/status/stop")
@@ -701,7 +683,7 @@ def _vm_stop(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _vm_reboot(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     result = client.post(f"/nodes/{node}/qemu/{args.vmid}/status/reboot")
@@ -709,7 +691,7 @@ def _vm_reboot(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _vm_suspend(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     result = client.post(f"/nodes/{node}/qemu/{args.vmid}/status/suspend")
@@ -717,7 +699,7 @@ def _vm_suspend(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _vm_resume(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     result = client.post(f"/nodes/{node}/qemu/{args.vmid}/status/resume")
@@ -725,7 +707,7 @@ def _vm_resume(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _vm_delete(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     params: dict = {}
@@ -746,7 +728,7 @@ def _vm_clone(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
     Wraps ``POST /nodes/{node}/qemu/{vmid}/clone``.
     """
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"Source VM {args.vmid} not found"}
 
@@ -775,7 +757,7 @@ def _vm_migrate(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
     Wraps ``POST /nodes/{node}/qemu/{vmid}/migrate``.
     """
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
 
@@ -798,7 +780,7 @@ def _vm_template(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
     Wraps ``POST /nodes/{node}/qemu/{vmid}/template``.
     """
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
 
@@ -813,7 +795,7 @@ def _vm_set(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
     Wraps ``PUT /nodes/{node}/qemu/{vmid}/config``.
     """
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
 
@@ -884,7 +866,7 @@ def _vm_iso_attach(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     Wraps ``PUT /nodes/{node}/qemu/{vmid}/config`` with the iso volume
     set on the ide2 (default CD-ROM) slot.
     """
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
 
@@ -907,7 +889,7 @@ def _vm_iso_detach(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
     Wraps ``PUT /nodes/{node}/qemu/{vmid}/config`` setting ide2 to 'none'.
     """
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
 
@@ -951,7 +933,7 @@ def _vm_ip(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
     simplified view: interface name -> list of IPs (filtering out loopback
     and link-local addresses).
     """
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     result = client.get(f"/nodes/{node}/qemu/{args.vmid}/agent/network-get-interfaces")
@@ -1003,7 +985,7 @@ def _vm_disk_import(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     import urllib.error
     import urllib.request
 
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
 
@@ -1034,6 +1016,11 @@ def _vm_disk_import(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
     # --- Option B: URL download + upload + import ---
     url = args.image_url
+    if client.dry_run:  # do not download a whole image for a preview
+        fname = url.rsplit("/", 1)[-1].split("?")[0] or "disk-image.qcow2"
+        client.upload(node=node, storage=storage, file_path=fname, content_type="import")
+        return _do_import(f"{storage}:import/{fname}")
+
     tmp_path = None
 
     try:
@@ -1092,7 +1079,7 @@ def _vm_disk_resize(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
     Wraps ``PUT /nodes/{node}/qemu/{vmid}/resize``.
     """
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
 
@@ -1108,7 +1095,7 @@ def _vm_disk_detach(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
     Wraps ``PUT /nodes/{node}/qemu/{vmid}/config`` setting the disk to 'none'.
     """
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
 
@@ -1123,7 +1110,7 @@ def _vm_disk_remove(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
     Wraps ``PUT /nodes/{node}/qemu/{vmid}/config`` with ``delete`` parameter.
     """
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
 
@@ -1141,7 +1128,7 @@ def _vm_agent_interfaces(args: argparse.Namespace, client: ProxmoxClient) -> dic
 
     Requires qemu-guest-agent installed in the VM and agent enabled in VM options.
     """
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     result = client.get(f"/nodes/{node}/qemu/{args.vmid}/agent/network-get-interfaces")
@@ -1159,7 +1146,7 @@ def _vm_agent_osinfo(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
     Wraps ``GET /nodes/{node}/qemu/{vmid}/agent/get-osinfo``.
     """
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     return client.get(f"/nodes/{node}/qemu/{args.vmid}/agent/get-osinfo")
@@ -1170,7 +1157,7 @@ def _vm_agent_fsinfo(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
     Wraps ``GET /nodes/{node}/qemu/{vmid}/agent/get-fsinfo``.
     """
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     return client.get(f"/nodes/{node}/qemu/{args.vmid}/agent/get-fsinfo")
@@ -1181,7 +1168,7 @@ def _vm_agent_users(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
     Wraps ``GET /nodes/{node}/qemu/{vmid}/agent/get-users``.
     """
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     return client.get(f"/nodes/{node}/qemu/{args.vmid}/agent/get-users")
@@ -1201,7 +1188,7 @@ def _vm_agent_exec(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     import base64
     import time
 
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
 
@@ -1217,6 +1204,8 @@ def _vm_agent_exec(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
     # Step 1: initiate exec, get PID
     init = client.post(f"/nodes/{node}/qemu/{args.vmid}/agent/exec", data=data)
+    if client.dry_run:
+        return {}
     pid = init.get("pid") if isinstance(init, dict) else None
     if not pid:
         return {"error": "Failed to start command in guest", "detail": init}
@@ -1259,7 +1248,7 @@ def _vm_cloudinit_generate(args: argparse.Namespace, client: ProxmoxClient) -> d
     In Proxmox VE 9, cloud-init ISOs are regenerated automatically when
     config changes. This triggers regeneration by re-setting the citype.
     """
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     # Proxmox VE 9 regenerates cloud-init on config change.
@@ -1283,7 +1272,7 @@ def _vm_cloudinit_dump(args: argparse.Namespace, client: ProxmoxClient) -> str |
     Returns the raw cloud-init YAML as a string (not wrapped in a dict),
     so the main CLI knows to print it directly without JSON/YAML formatting.
     """
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     result = client.get(
@@ -1303,7 +1292,7 @@ def _vm_cloudinit_dump(args: argparse.Namespace, client: ProxmoxClient) -> str |
 # ---------------------------------------------------------------------------
 
 def _vm_snapshot_list(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     result = client.get(f"/nodes/{node}/qemu/{args.vmid}/snapshot")
@@ -1317,14 +1306,14 @@ def _vm_snapshot_list(args: argparse.Namespace, client: ProxmoxClient) -> dict |
 
 
 def _vm_snapshot_create(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     return create_snapshot(args, client, node, "qemu")
 
 
 def _vm_snapshot_show(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     # The path without /config only returns an index of its sub-paths
@@ -1336,7 +1325,7 @@ def _vm_snapshot_show(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _vm_snapshot_rollback(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     data: dict = {}
@@ -1350,7 +1339,7 @@ def _vm_snapshot_rollback(args: argparse.Namespace, client: ProxmoxClient) -> di
 
 
 def _vm_snapshot_delete(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     params: dict = {}
@@ -1368,28 +1357,28 @@ def _vm_snapshot_delete(args: argparse.Namespace, client: ProxmoxClient) -> dict
 # ---------------------------------------------------------------------------
 
 def _vm_fw_options(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     return client.get(f"/nodes/{node}/qemu/{args.vmid}/firewall/options")
 
 
 def _vm_fw_enable(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     return client.put(f"/nodes/{node}/qemu/{args.vmid}/firewall/options", data={"enable": 1})
 
 
 def _vm_fw_disable(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     return client.put(f"/nodes/{node}/qemu/{args.vmid}/firewall/options", data={"enable": 0})
 
 
 def _vm_fw_policy(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     data: dict = {}
@@ -1403,14 +1392,14 @@ def _vm_fw_policy(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _vm_fw_rules(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     return client.get(f"/nodes/{node}/qemu/{args.vmid}/firewall/rules")
 
 
 def _vm_fw_rule_add(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     return client.post(f"/nodes/{node}/qemu/{args.vmid}/firewall/rules",
@@ -1418,14 +1407,14 @@ def _vm_fw_rule_add(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _vm_fw_rule_show(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     return client.get(f"/nodes/{node}/qemu/{args.vmid}/firewall/rules/{args.pos}")
 
 
 def _vm_fw_rule_upd(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     data = {k: v for k, v in build_rule_data(args).items() if v is not None and v != 0}
@@ -1433,14 +1422,14 @@ def _vm_fw_rule_upd(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _vm_fw_rule_del(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     return client.delete(f"/nodes/{node}/qemu/{args.vmid}/firewall/rules/{args.pos}")
 
 
 def _vm_fw_refs(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
-    node = _resolve_node(client, args.node, args.vmid)
+    node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     params: dict | None = {"type": args.type} if args.type else None
