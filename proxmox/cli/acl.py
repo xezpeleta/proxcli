@@ -20,10 +20,10 @@ def _acl_list(args: argparse.Namespace, client: ProxmoxClient) -> list | dict:
 
 
 def _acl_show(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
-    params = {"path": args.path}
-    result = client.get("/access/acl", params=params)
-    if isinstance(result, dict) and "data" in result:
-        return result["data"]
+    # The API has no filter: it always returns all the entries
+    result = client.get("/access/acl")
+    if isinstance(result, list):
+        return [e for e in result if e.get("path") == args.path]
     return result
 
 
@@ -44,9 +44,7 @@ def _acl_create(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _acl_delete(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    data: dict = {"path": args.path}
-    if args.roles:
-        data["roles"] = args.roles
+    data: dict = {"path": args.path, "roles": args.roles}
     if args.users:
         data["users"] = args.users
     if args.groups:
@@ -76,7 +74,7 @@ def register_acl_parser(subparsers: argparse._SubParsersAction) -> None:
     # acl create
     acl_create = acl_sub.add_parser("add", help="Add ACL entry")
     acl_create.add_argument("path", help="ACL path (e.g. /vms)")
-    acl_create.add_argument("--roles", help="Comma-separated role IDs")
+    acl_create.add_argument("--roles", required=True, help="Comma-separated role IDs")
     acl_create.add_argument("--users", help="Comma-separated user IDs")
     acl_create.add_argument("--groups", help="Comma-separated group IDs")
     acl_create.add_argument("--tokens", help="Comma-separated token IDs")
@@ -88,7 +86,7 @@ def register_acl_parser(subparsers: argparse._SubParsersAction) -> None:
     # acl delete
     acl_delete = acl_sub.add_parser("delete", help="Remove ACL entry")
     acl_delete.add_argument("path", help="ACL path (e.g. /vms)")
-    acl_delete.add_argument("--roles", help="Comma-separated role IDs")
+    acl_delete.add_argument("--roles", required=True, help="Comma-separated role IDs")
     acl_delete.add_argument("--users", help="Comma-separated user IDs")
     acl_delete.add_argument("--groups", help="Comma-separated group IDs")
     acl_delete.add_argument("--tokens", help="Comma-separated token IDs")

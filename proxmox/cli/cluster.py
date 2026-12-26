@@ -4,7 +4,11 @@ from __future__ import annotations
 
 import argparse
 
-from proxmox.cli.firewall_helpers import add_firewall_rule_args, build_rule_data
+from proxmox.cli.firewall_helpers import (
+    add_firewall_policy_args,
+    add_firewall_rule_args,
+    build_rule_data,
+)
 from proxmox.client.client import ProxmoxClient
 
 
@@ -42,10 +46,7 @@ def register_cluster_parser(subparsers: argparse._SubParsersAction) -> None:
     fw_opts_disable.set_defaults(func=_cl_fw_disable)
 
     fw_policy = fw_sub.add_parser("policy", help="Set default firewall policy")
-    fw_policy.add_argument("--in-policy", choices=["ACCEPT", "DENY", "REJECT"], default=None,
-                           help="Default input policy")
-    fw_policy.add_argument("--out-policy", choices=["ACCEPT", "DENY", "REJECT"], default=None,
-                           help="Default output policy")
+    add_firewall_policy_args(fw_policy)
     fw_policy.set_defaults(func=_cl_fw_policy)
 
     # firewall rules
@@ -66,11 +67,7 @@ def register_cluster_parser(subparsers: argparse._SubParsersAction) -> None:
 
     rules_upd = rules_sub.add_parser("update", help="Update a rule by position")
     rules_upd.add_argument("pos", type=int, help="Rule position")
-    add_firewall_rule_args(rules_upd)
-    for action in rules_upd._actions:
-        if action.dest == "action":
-            action.required = False
-            action.default = None
+    add_firewall_rule_args(rules_upd, update=True)
     rules_upd.set_defaults(func=_cl_fw_rule_upd)
 
     rules_del = rules_sub.add_parser("delete", help="Delete a rule by position")
@@ -130,7 +127,7 @@ def register_cluster_parser(subparsers: argparse._SubParsersAction) -> None:
 
     # firewall refs
     fw_refs = fw_sub.add_parser("refs", help="List firewall references")
-    fw_refs.add_argument("--type", default=None, choices=["alias", "ipset", "group"],
+    fw_refs.add_argument("--type", default=None, choices=["alias", "ipset"],
                          help="Filter by reference type")
     fw_refs.set_defaults(func=_cl_fw_refs)
 
@@ -145,7 +142,7 @@ def register_cluster_parser(subparsers: argparse._SubParsersAction) -> None:
     ha_status = ha_sub.add_parser("status", help="Current HA service status")
     ha_status.set_defaults(func=_cl_ha_status)
 
-    ha_config = ha_sub.add_parser("config", help="HA manager configuration")
+    ha_config = ha_sub.add_parser("config", help="HA configuration: resources and rules")
     ha_config.set_defaults(func=_cl_ha_config)
 
     ha_res = ha_sub.add_parser("resources", help="HA-managed resources")
@@ -287,7 +284,9 @@ def _cl_fw_rule_show(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _cl_fw_rule_upd(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    data = {k: v for k, v in build_rule_data(args).items() if v is not None and v != 0}
+    data = build_rule_data(args)
+    if not data:
+        return {"error": "No fields to update"}
     return client.put(f"/cluster/firewall/rules/{args.pos}", data=data)
 
 
@@ -360,7 +359,10 @@ def _cl_ha_status(_args: argparse.Namespace, client: ProxmoxClient) -> dict | li
 
 
 def _cl_ha_config(_args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    return client.get("/cluster/ha/config")
+    return {
+        "resources": client.get("/cluster/ha/resources"),
+        "rules": client.get("/cluster/ha/rules"),
+    }
 
 
 def _cl_ha_resources(_args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
@@ -386,7 +388,14 @@ def _cl_sdn_overview(_args: argparse.Namespace, client: ProxmoxClient) -> dict |
 
 
 def _cl_sdn_pending(_args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
-    return client.get("/cluster/sdn/pending")
+    pending = {"pending": 1}
+    objects = []
+    for kind in ("zone", "vnet", "controller"):
+        found = client.get(f"/cluster/sdn/{kind}s", params=pending)
+        objects += [(kind, o) for o in (found if isinstance(found, list) else [])]
+    objects += [("subnet", s) for s in _sdn_subnets(client, pending)]
+    # Only the objects with changes have a state: new, changed or deleted
+    return [{"kind": kind, **o} for kind, o in objects if o.get("state")]
 
 
 def _cl_sdn_zones(_args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
@@ -413,12 +422,27 @@ def _cl_sdn_controller_show(args: argparse.Namespace, client: ProxmoxClient) -> 
     return client.get(f"/cluster/sdn/controllers/{args.controller}")
 
 
+def _sdn_subnets(client: ProxmoxClient, params: dict | None = None) -> list[dict]:
+    """List the subnets of all the VNets: the API only lists those of one."""
+    vnets = client.get("/cluster/sdn/vnets", params=params)
+    if client.dry_run:
+        vnets = [{"vnet": "<vnet>"}]
+    subnets: list[dict] = []
+    for vnet in vnets if isinstance(vnets, list) else []:
+        found = client.get(f"/cluster/sdn/vnets/{vnet['vnet']}/subnets", params=params)
+        subnets += [{"vnet": vnet["vnet"], **s} for s in (found if isinstance(found, list) else [])]
+    return subnets
+
+
 def _cl_sdn_subnets(_args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
-    return client.get("/cluster/sdn/subnets")
+    return _sdn_subnets(client)
 
 
 def _cl_sdn_subnet_show(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    return client.get(f"/cluster/sdn/subnets/{args.subnet}")
+    for subnet in _sdn_subnets(client):
+        if subnet.get("subnet") == args.subnet:
+            return client.get(f"/cluster/sdn/vnets/{subnet['vnet']}/subnets/{args.subnet}")
+    return {"error": f"Subnet {args.subnet} not found on any VNet"}
 
 
 def _cl_sdn_ipams(_args: argparse.Namespace, client: ProxmoxClient) -> dict | list:

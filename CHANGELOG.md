@@ -5,6 +5,33 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.24.2] - 2026-12-26
+
+All the commands are now tested against the API schema of Proxmox VE 9.3.
+
+### Fixed
+- **Firewall: `DROP` works.** Rules and policies offered `DENY`, which Proxmox
+  does not know, and refused `DROP`, so it was not possible to drop traffic.
+  `DENY` is still accepted and means `DROP`.
+- **`firewall rules update` changes only the fields that you give.** It also set
+  `type=in` and `enable=1`, so an update could turn an outgoing rule into an
+  incoming one, or enable a disabled rule. `--enable 0` was ignored.
+- `backup restore` works for containers.
+- `vm disk detach` detaches the disk and keeps it as unused. It left an empty
+  drive in the configuration.
+- `acl show <path>` works, and `acl add`/`delete` ask for `--roles`, which
+  Proxmox requires.
+- `cluster ha config` shows the HA resources and rules, and `cluster sdn
+  pending` and `cluster sdn subnets` use endpoints that exist.
+- `--proto any` in firewall rules means no protocol; Proxmox refused it.
+
+### Removed
+Options and commands that Proxmox always refused, because its API does not have
+them:
+- `vm delete --force`
+- `node firewall policy` and `node firewall refs`
+- `firewall refs --type group` and `backup create --mailnotification never`
+
 ## [0.24.1] - 2026-12-26
 
 ### Fixed

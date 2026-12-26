@@ -74,7 +74,7 @@ In the UI, grant these privileges to `proxcli-agent`:
 Then assign `proxcli-agent` role to the token at the appropriate path:
 
 ```bash
-proxmox acl add / --roles proxcli-agent --tokenid agent-token --users agent@pve
+proxmox acl add / --roles proxcli-agent --tokens 'agent@pve!agent-token'
 ```
 
 ### 4. Write the credentials file

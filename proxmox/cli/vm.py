@@ -5,7 +5,11 @@ from __future__ import annotations
 import argparse
 from typing import Any
 
-from proxmox.cli.firewall_helpers import add_firewall_rule_args, build_rule_data
+from proxmox.cli.firewall_helpers import (
+    add_firewall_policy_args,
+    add_firewall_rule_args,
+    build_rule_data,
+)
 from proxmox.cli.snapshot_helpers import add_snapshot_create_args, create_snapshot
 from proxmox.client.client import ProxmoxClient
 from proxmox.utils.helpers import attach_node, resolve_guest_node, resolve_vmid, vmid_type
@@ -101,7 +105,6 @@ def register_vm_parser(subparsers: argparse._SubParsersAction) -> None:
     vm_delete = vm_sub.add_parser("delete", help="Delete a VM")
     vm_delete.add_argument("vmid", type=vmid_type, help="VM ID")
     vm_delete.add_argument("--node", help="Node name (auto-detected if omitted)")
-    vm_delete.add_argument("--force", action="store_true", help="Force removal")
     vm_delete.add_argument("--purge", action="store_true", help="Purge VM from all configurations")
     vm_delete.set_defaults(func=_vm_delete)
 
@@ -225,10 +228,11 @@ def register_vm_parser(subparsers: argparse._SubParsersAction) -> None:
     disk_detach.add_argument("--node", help="Node name (auto-detected if omitted)")
     disk_detach.set_defaults(func=_vm_disk_detach)
 
-    disk_remove = disk_sub.add_parser("remove", help="Remove/unlink a VM disk")
+    disk_remove = disk_sub.add_parser("remove", help="Remove a VM disk (with --force, delete its image)")
     disk_remove.add_argument("vmid", type=vmid_type, help="VM ID")
     disk_remove.add_argument("--disk", required=True, help="Disk to remove (e.g. scsi0, virtio0)")
-    disk_remove.add_argument("--force", action="store_true", help="Force removal")
+    disk_remove.add_argument("--force", action="store_true",
+                             help="Delete the disk image too (default: keep it as an unused disk)")
     disk_remove.add_argument("--node", help="Node name (auto-detected if omitted)")
     disk_remove.set_defaults(func=_vm_disk_remove)
 
@@ -386,10 +390,7 @@ def register_vm_parser(subparsers: argparse._SubParsersAction) -> None:
     fw_policy = fw_sub.add_parser("policy", help="Set default input/output policy for VM")
     fw_policy.add_argument("vmid", type=vmid_type, help="VM ID")
     fw_policy.add_argument("--node", help="Node name (auto-detected if omitted)")
-    fw_policy.add_argument("--in-policy", choices=["ACCEPT", "DENY", "REJECT"], default=None,
-                           help="Default input policy")
-    fw_policy.add_argument("--out-policy", choices=["ACCEPT", "DENY", "REJECT"], default=None,
-                           help="Default output policy")
+    add_firewall_policy_args(fw_policy)
     fw_policy.set_defaults(func=_vm_fw_policy)
 
     # firewall rules
@@ -417,11 +418,7 @@ def register_vm_parser(subparsers: argparse._SubParsersAction) -> None:
     rules_upd.add_argument("vmid", type=vmid_type, help="VM ID")
     rules_upd.add_argument("--node", help="Node name (auto-detected if omitted)")
     rules_upd.add_argument("pos", type=int, help="Rule position")
-    add_firewall_rule_args(rules_upd)
-    for action in rules_upd._actions:
-        if action.dest == "action":
-            action.required = False
-            action.default = None
+    add_firewall_rule_args(rules_upd, update=True)
     rules_upd.set_defaults(func=_vm_fw_rule_upd)
 
     rules_del = rules_sub.add_parser("delete", help="Delete a rule by position")
@@ -434,7 +431,7 @@ def register_vm_parser(subparsers: argparse._SubParsersAction) -> None:
     fw_refs = fw_sub.add_parser("refs", help="List VM firewall references")
     fw_refs.add_argument("vmid", type=vmid_type, help="VM ID")
     fw_refs.add_argument("--node", help="Node name (auto-detected if omitted)")
-    fw_refs.add_argument("--type", default=None, choices=["alias", "ipset", "group"],
+    fw_refs.add_argument("--type", default=None, choices=["alias", "ipset"],
                          help="Filter by reference type")
     fw_refs.set_defaults(func=_vm_fw_refs)
 
@@ -711,8 +708,6 @@ def _vm_delete(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     if not node:
         return {"error": f"VM {args.vmid} not found"}
     params: dict = {}
-    if args.force:
-        params["force"] = 1
     if args.purge:
         params["purge"] = 1
     result = client.delete(f"/nodes/{node}/qemu/{args.vmid}", params=params or None)
@@ -1093,20 +1088,21 @@ def _vm_disk_resize(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 def _vm_disk_detach(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     """Detach a disk from a VM (removes from config, keeps data).
 
-    Wraps ``PUT /nodes/{node}/qemu/{vmid}/config`` setting the disk to 'none'.
+    Wraps ``PUT /nodes/{node}/qemu/{vmid}/config`` with ``delete`` and no
+    ``force``: the volume stays in the config as ``unused[n]``.
     """
     node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
 
-    result = client.put(f"/nodes/{node}/qemu/{args.vmid}/config", data={args.disk: "none"})
+    result = client.put(f"/nodes/{node}/qemu/{args.vmid}/config", data={"delete": args.disk})
     if isinstance(result, dict) and "data" not in result and "error" not in result:
         result = {"data": result, "vmid": args.vmid, "disk": args.disk, "_node": node}
     return result
 
 
 def _vm_disk_remove(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    """Remove/unlink a VM disk (deletes the disk image).
+    """Remove a VM disk. The disk image is only deleted with ``--force``.
 
     Wraps ``PUT /nodes/{node}/qemu/{vmid}/config`` with ``delete`` parameter.
     """
@@ -1417,7 +1413,9 @@ def _vm_fw_rule_upd(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     node = resolve_guest_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
-    data = {k: v for k, v in build_rule_data(args).items() if v is not None and v != 0}
+    data = build_rule_data(args)
+    if not data:
+        return {"error": "No fields to update"}
     return client.put(f"/nodes/{node}/qemu/{args.vmid}/firewall/rules/{args.pos}", data=data)
 
 

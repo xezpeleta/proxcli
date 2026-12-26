@@ -361,7 +361,7 @@ function CommandReferenceDocInner() {
         { name: 'netstat <node>', desc: 'Show network device statistics' },
         { name: 'config <node>', desc: 'Show node configuration' },
         { name: 'subscription <node>', desc: 'Show subscription status' },
-        { name: 'firewall …', desc: 'Manage node-level firewall — rules list/add/show/update/delete, options, enable, disable, policy' },
+        { name: 'firewall …', desc: 'Manage node-level firewall — rules list/add/show/update/delete, options, enable, disable' },
       ],
       examples: [
         'proxmox node list',
@@ -546,7 +546,7 @@ function CommandReferenceDocInner() {
       examples: [
         'proxmox acl list',
         'proxmox acl add / --roles PVEVMAdmin --users joe@pve',
-        'proxmox acl add /vms --roles proxcli-vm --tokenid agent-token --users agent@pve',
+        'proxmox acl add /vms --roles proxcli-vm --tokens agent@pve!agent-token',
       ],
     },
     {
