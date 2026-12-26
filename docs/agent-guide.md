@@ -237,6 +237,7 @@ if you truly need them.
 
 ```bash
 proxmox cluster ha status                 # current HA service status
+proxmox cluster ha rules list             # affinity rules (Proxmox VE 9+)
 proxmox cluster ha resources list         # HA-managed VMs/containers
 proxmox cluster ha resources show vm:100  # detail (sid = vm:ID or ct:ID)
 proxmox cluster ha groups list

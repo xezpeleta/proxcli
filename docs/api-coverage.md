@@ -106,6 +106,8 @@ its underlying REST API endpoint and HTTP method.
 | `show <storage>` | GET | `/storage/{storage}` |
 | `content <storage>` | GET | `/nodes/{node}/storage/{storage}/content` |
 | `upload` | POST | `/nodes/{node}/storage/{storage}/upload` |
+| `oci pull <reference>` | POST | `/nodes/{node}/storage/{storage}/oci-registry-pull` |
+| `oci tags <reference>` | GET | `/nodes/{node}/query-oci-repo-tags` |
 | `status <storage>` | GET | `/nodes/{node}/storage/{storage}/status` |
 
 ### Network (network)
@@ -135,6 +137,8 @@ Reach for `proxmox api` with `--dry-run` if you truly need them.
 | `ha config` | GET | `/cluster/ha/resources`, `/cluster/ha/rules` |
 | `ha resources list` | GET | `/cluster/ha/resources` |
 | `ha resources show <sid>` | GET | `/cluster/ha/resources/{sid}` |
+| `ha rules list` | GET | `/cluster/ha/rules` |
+| `ha rules show <rule>` | GET | `/cluster/ha/rules/{rule}` |
 | `ha groups list` | GET | `/cluster/ha/groups` |
 | `ha groups show <group>` | GET | `/cluster/ha/groups/{group}` |
 

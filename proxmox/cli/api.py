@@ -76,6 +76,7 @@ API_ENDPOINTS: list[tuple[str, str, str, str]] = [
     ("Storage", "GET", "/storage/{storage}", "Storage configuration"),
     ("Storage", "GET", "/nodes/{node}/storage/{storage}/content", "Volumes/images in a storage"),
     ("Storage", "POST", "/nodes/{node}/storage/{storage}/upload", "Upload an ISO/image to storage"),
+    ("Storage", "POST", "/nodes/{node}/storage/{storage}/oci-registry-pull", "Pull an OCI image from a registry"),
 
     # --- Access control ---
     ("Access", "GET", "/access/users", "List users"),

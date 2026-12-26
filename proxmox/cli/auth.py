@@ -326,6 +326,12 @@ def register_auth_parser(subparsers: argparse._SubParsersAction) -> None:
         help="If the token already exists, rotate its secret (revokes the old one).",
     )
     setup.add_argument(
+        "--expire-days", type=_positive_int, default=None, metavar="DAYS",
+        help="Make the token expire after this many days (default: never). A "
+             "cluster with an API token policy (Proxmox VE 9.3+) may require it. "
+             "Not used with --via api, which does not create a token.",
+    )
+    setup.add_argument(
         "--allow-guest-exec", action="store_true",
         help="Add VM.GuestAgent.Unrestricted to the proxcli-vm role so "
              "`proxmox vm agent exec` works. Off by default: the privilege is "
@@ -359,6 +365,13 @@ def register_auth_parser(subparsers: argparse._SubParsersAction) -> None:
     # --- auth check ---
     check = auth_sub.add_parser("check", help="Test each permission endpoint live")
     check.set_defaults(func=_auth_check, output_format="table")
+
+
+def _positive_int(value: str) -> int:
+    number = int(value)
+    if number <= 0:
+        raise ValueError("must be positive")
+    return number
 
 
 def _auth_status(args: argparse.Namespace, client: ProxmoxClient | None = None) -> dict:
@@ -468,6 +481,7 @@ def _auth_setup_manual(args: argparse.Namespace, json_mode: bool) -> dict | None
         token_name=token_name,
         privsep=privsep,
         regenerate=regenerate,
+        expire_days=getattr(args, "expire_days", None),
         roles=_build_roles(allow_guest_exec),
         acls=list(PROXCLI_ACLS),
     )
@@ -562,6 +576,7 @@ def _auth_setup_ssh(args: argparse.Namespace, json_mode: bool) -> dict | None:
         token_name=token_name,
         privsep=privsep,
         regenerate=regenerate,
+        expire_days=getattr(args, "expire_days", None),
         roles=_build_roles(allow_guest_exec),
         acls=list(PROXCLI_ACLS),
     )
@@ -662,12 +677,24 @@ def _auth_setup_ssh(args: argparse.Namespace, json_mode: bool) -> dict | None:
             "Re-run with [bold]--regenerate[/] to rotate it."
         )
 
+    reason = None
+    if not result.ok:
+        reason = "some roles or ACLs could not be set"
+        if result.token_failed:
+            reason = f"the token was not created: {result.token_error or 'unknown error'}"
+            if "expir" in reason.lower() or "lifetime" in reason.lower():
+                reason += " (hint: use --expire-days)"
+
     if json_mode:
         out = result.to_dict()
         out["via"] = "ssh"
         out["host"] = host
         out["credentials_written"] = wrote
+        if reason:
+            out["error"] = reason
         return out
+    if reason:
+        raise ProxmoxError(f"Setup on {host} is not complete: {reason}")
     return None
 
 

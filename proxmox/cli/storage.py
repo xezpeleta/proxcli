@@ -43,6 +43,30 @@ def register_storage_parser(subparsers: argparse._SubParsersAction) -> None:
     )
     st_upload.set_defaults(func=_st_upload)
 
+    # --- storage oci ---
+    oci = st_sub.add_parser("oci", help="Get OCI images for containers (Proxmox VE 9.1+)")
+    oci_sub = oci.add_subparsers(dest="oci_action", title="OCI actions", required=True)
+
+    oci_pull = oci_sub.add_parser("pull", help="Pull an image from a registry to a storage")
+    oci_pull.add_argument("reference", help="Image reference (e.g. docker.io/library/nginx:latest)")
+    oci_pull.add_argument("--node", required=True, help="Target node")
+    oci_pull.add_argument("--storage", required=True, help="Storage ID (e.g. 'local')")
+    oci_pull.add_argument("--filename", default=None, help="Name of the file in the storage")
+    oci_pull.add_argument(
+        "--wait", action="store_true",
+        help="Block until the image is pulled (otherwise returns the UPID immediately)",
+    )
+    oci_pull.add_argument(
+        "--timeout", type=int, default=600,
+        help="Max seconds to wait with --wait (default: 600)",
+    )
+    oci_pull.set_defaults(func=_st_oci_pull)
+
+    oci_tags = oci_sub.add_parser("tags", help="List the tags of an image in a registry")
+    oci_tags.add_argument("reference", help="Repository, without a tag (e.g. docker.io/library/nginx)")
+    oci_tags.add_argument("--node", required=True, help="Node that queries the registry")
+    oci_tags.set_defaults(func=_st_oci_tags)
+
     # --- storage status ---
     st_status = st_sub.add_parser("status", help="Show storage usage status")
     st_status.add_argument("storage_name", help="Storage name")
@@ -96,6 +120,31 @@ def _st_upload(args: argparse.Namespace, client: ProxmoxClient) -> dict:
         storage=args.storage,
         file_path=args.file,
         content_type=args.content_type,
+    )
+
+
+def _st_oci_pull(args: argparse.Namespace, client: ProxmoxClient) -> dict:
+    """Pull an OCI image, to use as ``container create --ostemplate``."""
+    data = {"reference": args.reference}
+    if args.filename:
+        data["filename"] = args.filename
+    upid = client.post(
+        f"/nodes/{args.node}/storage/{args.storage}/oci-registry-pull", data=data
+    )
+    if not isinstance(upid, str):
+        return upid
+    if args.wait:
+        return client.wait_for_task(upid, timeout_s=args.timeout)
+    return {
+        "data": upid,
+        "async": True,
+        "hint": f"Pull started. Run `proxmox task wait {upid}` to block until it completes.",
+    }
+
+
+def _st_oci_tags(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
+    return client.get(
+        f"/nodes/{args.node}/query-oci-repo-tags", params={"reference": args.reference}
     )
 
 

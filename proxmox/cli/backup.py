@@ -230,6 +230,10 @@ def _backup_restore(args: argparse.Namespace, client: ProxmoxClient) -> dict:
         data["pool"] = args.pool
     if args.start:
         data["start"] = 1
+    if args.force:
+        data["force"] = 1
+    if args.allow_identity_mismatch:
+        data["allow-identity-mismatch"] = 1
 
     result = client.post(f"/nodes/{args.node}/{guest_type}", data=data)
     if isinstance(result, dict) and "data" not in result and "error" not in result:
@@ -411,5 +415,14 @@ def register_backup_parser(subparsers: argparse._SubParsersAction) -> None:
     )
     backup_restore.add_argument(
         "--start", action="store_true", help="Start the guest after restore"
+    )
+    backup_restore.add_argument(
+        "--force", action="store_true",
+        help="Overwrite the guest that has this VMID: its current disks are lost"
+    )
+    backup_restore.add_argument(
+        "--allow-identity-mismatch", action="store_true",
+        help="With --force, also overwrite a guest that is not the one in the "
+             "backup (Proxmox VE 9.3+ refuses it otherwise)"
     )
     backup_restore.set_defaults(func=_backup_restore)

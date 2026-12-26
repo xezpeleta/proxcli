@@ -154,7 +154,21 @@ def register_cluster_parser(subparsers: argparse._SubParsersAction) -> None:
     ha_res_show.add_argument("sid", help="Resource ID (e.g. vm:100 or ct:200)")
     ha_res_show.set_defaults(func=_cl_ha_resource_show)
 
-    ha_grp = ha_sub.add_parser("groups", help="HA node groups")
+    ha_rules = ha_sub.add_parser("rules", help="HA affinity rules (Proxmox VE 9+)")
+    ha_rules_sub = ha_rules.add_subparsers(dest="ha_action", title="actions", required=False)
+    ha_rules.set_defaults(func=_cl_ha_rules, type=None, resource_id=None)
+    ha_rules_list = ha_rules_sub.add_parser("list", help="List HA rules")
+    ha_rules_list.add_argument("--type", default=None,
+                               choices=["node-affinity", "resource-affinity"],
+                               help="Only the rules of this type")
+    ha_rules_list.add_argument("--resource", dest="resource_id", default=None,
+                               help="Only the rules that affect this resource (e.g. vm:100)")
+    ha_rules_list.set_defaults(func=_cl_ha_rules)
+    ha_rules_show = ha_rules_sub.add_parser("show", help="Show an HA rule")
+    ha_rules_show.add_argument("rule", help="Rule ID")
+    ha_rules_show.set_defaults(func=_cl_ha_rule_show)
+
+    ha_grp = ha_sub.add_parser("groups", help="HA node groups (replaced by rules in Proxmox VE 9)")
     ha_grp.set_defaults(func=_cl_ha_groups)
     ha_grp_sub = ha_grp.add_subparsers(dest="ha_action", title="actions", required=False)
     ha_grp_list = ha_grp_sub.add_parser("list", help="List HA groups")
@@ -371,6 +385,19 @@ def _cl_ha_resources(_args: argparse.Namespace, client: ProxmoxClient) -> dict |
 
 def _cl_ha_resource_show(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     return client.get(f"/cluster/ha/resources/{args.sid}")
+
+
+def _cl_ha_rules(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
+    params = {}
+    if args.type:
+        params["type"] = args.type
+    if args.resource_id:
+        params["resource"] = args.resource_id
+    return client.get("/cluster/ha/rules", params=params or None)
+
+
+def _cl_ha_rule_show(args: argparse.Namespace, client: ProxmoxClient) -> dict:
+    return client.get(f"/cluster/ha/rules/{args.rule}")
 
 
 def _cl_ha_groups(_args: argparse.Namespace, client: ProxmoxClient) -> dict | list:

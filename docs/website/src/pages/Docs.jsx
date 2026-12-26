@@ -385,6 +385,7 @@ function CommandReferenceDocInner() {
       examples: [
         'proxmox storage list',
         'proxmox storage content local --node pve01',
+        'proxmox storage oci pull docker.io/library/nginx:latest \\\n  --node pve01 --storage local --wait',
         'proxmox storage upload --node pve01 --storage local \\\n  --content-type import --file debian-12.qcow2',
         'proxmox storage status local --node pve01',
       ],
@@ -423,8 +424,9 @@ function CommandReferenceDocInner() {
         ]},
         { name: 'ha …', desc: 'High Availability inspection (read-only)', nested: [
           { name: 'status', desc: 'Show HA manager status' },
-          { name: 'config', desc: 'Show HA manager configuration' },
+          { name: 'config', desc: 'Show HA resources and rules' },
           { name: 'resources …', desc: 'List HA resources, or show <sid>' },
+          { name: 'rules …', desc: 'List HA affinity rules, or show <rule> (Proxmox VE 9+)' },
           { name: 'groups …', desc: 'List HA groups, or show <group>' },
         ]},
         { name: 'sdn …', desc: 'Software-Defined Networking inspection (read-only)', nested: [

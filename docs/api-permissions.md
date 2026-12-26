@@ -410,3 +410,21 @@ pveum aclmod /vms     -token "$UG" -roles proxcli-backup
 Snapshots (`VM.Snapshot`, `VM.Snapshot.Rollback`) remain in the default
 `proxcli-vm` role — they are a separate, lighter-weight mechanism and are
 considered safe enough for day-to-day use.
+
+## OCI images need `Sys.AccessNetwork`
+
+`storage oci pull` and `storage oci tags` make the node connect to a registry,
+so Proxmox asks for `Sys.AccessNetwork` on `/nodes/{node}`. The default roles do
+not include it: it lets the token make a node download from any address. To
+allow it, run on a node as root:
+
+```bash
+pveum role add proxcli-oci --privs Sys.AccessNetwork
+pveum acl modify /nodes --tokens 'root@pam!proxcli' --roles proxcli-oci
+```
+
+## Tokens that expire
+
+`auth setup --expire-days 90` creates a token that expires. Since Proxmox VE 9.3
+a cluster can require it (Datacenter → Options → API Token Policy). To renew the
+token, run the same command with `--regenerate --force`.

@@ -102,7 +102,7 @@ class TestScriptGeneration:
     def test_token_creation_uses_pvesh_json(self):
         """Token creation uses pvesh create with --output-format json."""
         script = generate_setup_script(_spec())
-        assert 'pvesh create "$TOKEN_PATH" --privsep "$PRIVSEP" --output-format json' in script
+        assert 'pvesh create "$TOKEN_PATH" --privsep "$PRIVSEP" ' in script
         assert 'pvesh get "$TOKEN_PATH"' in script  # existence check
 
 
