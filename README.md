@@ -214,7 +214,7 @@ proxmox vm stop <vmid> [--node <node>]
 proxmox vm reboot <vmid> [--node <node>]
 proxmox vm suspend <vmid> [--node <node>]
 proxmox vm resume <vmid> [--node <node>]
-proxmox vm delete <vmid> [--node <node>] [--force] [--purge]
+proxmox vm delete <vmid> [--node <node>] [--purge]
 
 # VM snapshots
 proxmox vm snapshot list <vmid> [--node <node>]
@@ -243,14 +243,14 @@ proxmox vm firewall rules add <vmid> --action ACCEPT --dport 22 --proto tcp [--s
 proxmox vm firewall rules show <vmid> <pos>
 proxmox vm firewall rules update <vmid> <pos> --action DROP
 proxmox vm firewall rules delete <vmid> <pos>
-proxmox vm firewall refs <vmid> [--type alias|ipset|group]
+proxmox vm firewall refs <vmid> [--type alias|ipset]
 
 # VM disk management
 proxmox vm disk import <vmid> --image /path/to/image.qcow2 [--disk scsi0] [--storage rbd_ssd]
 proxmox vm disk import <vmid> --url https://.../image.qcow2 [--disk scsi0] [--storage rbd_ssd]
 proxmox vm disk resize <vmid> --disk scsi0 --size +10G
 proxmox vm disk detach <vmid> --disk scsi0
-proxmox vm disk remove <vmid> --disk scsi0 [--force]
+proxmox vm disk remove <vmid> --disk scsi0 [--force]   # --force deletes the disk image
 ```
 
 #### Declarative VM specs (`--file`)
@@ -305,7 +305,7 @@ proxmox container firewall rules add <vmid> --action ACCEPT --dport 22 --proto t
 proxmox container firewall rules show <vmid> <pos>
 proxmox container firewall rules update <vmid> <pos> --action DROP
 proxmox container firewall rules delete <vmid> <pos>
-proxmox container firewall refs <vmid> [--type alias|ipset|group]
+proxmox container firewall refs <vmid> [--type alias|ipset]
 ```
 
 ### Node
@@ -319,13 +319,11 @@ proxmox node status [<node>]
 proxmox node firewall options <node>
 proxmox node firewall enable <node>
 proxmox node firewall disable <node>
-proxmox node firewall policy <node> --in-policy ACCEPT --out-policy DROP
 proxmox node firewall rules list <node>
 proxmox node firewall rules add <node> --action ACCEPT --dport 22 --proto tcp
 proxmox node firewall rules show <node> <pos>
 proxmox node firewall rules update <node> <pos> --action DROP
 proxmox node firewall rules delete <node> <pos>
-proxmox node firewall refs <node> [--type alias|ipset|group]
 
 # Node system info
 proxmox node subscription <node>    # subscription status
@@ -407,11 +405,11 @@ proxmox cluster firewall ipsets show <name>
 proxmox cluster firewall ipsets delete <name>
 proxmox cluster firewall ipsets add-cidr <name> --cidr 192.168.1.0/24
 proxmox cluster firewall ipsets delete-cidr <name> --cidr 192.168.1.0/24
-proxmox cluster firewall refs [--type alias|ipset|group]
+proxmox cluster firewall refs [--type alias|ipset]
 
 # High Availability (read-only — mutating ops are intentionally omitted)
 proxmox cluster ha status                     # current HA service status
-proxmox cluster ha config                     # HA manager configuration
+proxmox cluster ha config                     # HA resources and rules
 proxmox cluster ha resources list             # HA-managed VMs/containers
 proxmox cluster ha resources show vm:100       # resource detail (sid = vm:ID or ct:ID)
 proxmox cluster ha groups list                # HA node groups
@@ -495,7 +493,7 @@ proxmox role delete <roleid>
 proxmox acl list
 proxmox acl show <path>
 proxmox acl add <path> --roles <role> [--users <users>] [--groups <groups>] [--tokens <tokens>]
-proxmox acl delete <path> [--roles <role>] [--users <users>] [--groups <groups>]
+proxmox acl delete <path> --roles <role> [--users <users>] [--groups <groups>]
 ```
 
 ACL write operations require the `Permissions.Modify` privilege
@@ -623,7 +621,7 @@ Firewall rules share the same flags across cluster, node, VM, and container. The
 
 | Flag | Values | Description |
 |---|---|---|
-| `--action` | `ACCEPT`, `DENY`, `REJECT` | Rule action (required for `add`) |
+| `--action` | `ACCEPT`, `DROP`, `REJECT` | Rule action (required for `add`) |
 | `--type` | `in`, `out` | Traffic direction (default: `in`) |
 | `--iface` | e.g. `net0` | Network interface |
 | `--source` | CIDR | Source IP/CIDR |

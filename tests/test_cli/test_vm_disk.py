@@ -67,7 +67,7 @@ class TestVMDiskResizeCLI:
 
 class TestVMDiskDetachCLI:
     def test_vm_disk_detach_dry_run(self, tmp_path, monkeypatch):
-        """vm disk detach does a PUT dry-run setting disk to none."""
+        """vm disk detach does a PUT dry-run that deletes the config entry."""
         config_dir = tmp_path / "proxmox-cli"
         monkeypatch.setattr("proxmox.config.models.USER_CONFIG_DIR", config_dir)
 
@@ -83,8 +83,7 @@ class TestVMDiskDetachCLI:
         assert result.returncode == 0
         assert "PUT" in result.stdout
         assert "/config" in result.stdout
-        assert "scsi0" in result.stdout
-        assert "none" in result.stdout
+        assert "{'delete': 'scsi0'}" in result.stdout  # no force: keeps the data
 
 
 class TestVMDiskRemoveCLI:

@@ -201,8 +201,8 @@ def _backup_tasks(args: argparse.Namespace, client: ProxmoxClient) -> list | dic
 def _backup_restore(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     """Restore a backup to a new or existing guest.
 
-    Wraps ``POST /nodes/{node}/qemu`` (or ``/lxc``) with the archive
-    parameter pointing to the backup volume.
+    Wraps ``POST /nodes/{node}/qemu`` with ``archive``, or ``/lxc`` with
+    ``ostemplate`` and ``restore=1``, pointing to the backup volume.
 
     The guest type (VM or container) is auto-detected from the backup
     volume ID or left as a VM by default if detection fails.
@@ -215,10 +215,12 @@ def _backup_restore(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     else:
         guest_type = "qemu"
 
-    data: dict[str, Any] = {
-        "vmid": args.vmid,
-        "archive": args.volid,
-    }
+    data: dict[str, Any] = {"vmid": args.vmid}
+    if guest_type == "lxc":
+        data["ostemplate"] = args.volid
+        data["restore"] = 1
+    else:
+        data["archive"] = args.volid
 
     if args.storage:
         data["storage"] = args.storage
@@ -350,7 +352,7 @@ def register_backup_parser(subparsers: argparse._SubParsersAction) -> None:
     )
     backup_create.add_argument(
         "--mailnotification",
-        choices=["always", "failure", "never"],
+        choices=["always", "failure"],
         help="Email notification policy",
     )
     backup_create.add_argument(

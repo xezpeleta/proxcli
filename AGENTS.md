@@ -109,6 +109,7 @@ def build_rule_data(args: argparse.Namespace) -> dict[str, Any]:
 
 - Unit tests use `pytest-httpx` to mock API responses
 - Integration tests use `subprocess.run` to invoke the CLI binary
+- `tests/test_api_schema.py` runs every command with every flag against the official API schema. After a Proxmox VE release, refresh it with `python tests/schema/update.py <version>`
 - Dry-run tests verify the URL, method, and body without real network calls
 
 ## Versioning

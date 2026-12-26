@@ -4,7 +4,10 @@ from __future__ import annotations
 
 import argparse
 
-from proxmox.cli.firewall_helpers import add_firewall_rule_args, build_rule_data
+from proxmox.cli.firewall_helpers import (
+    add_firewall_rule_args,
+    build_rule_data,
+)
 from proxmox.client.client import ProxmoxClient
 
 
@@ -43,18 +46,9 @@ def register_node_parser(subparsers: argparse._SubParsersAction) -> None:
     fw_disable.add_argument("node_name", help="Node name")
     fw_disable.set_defaults(func=_node_fw_disable)
 
-    fw_policy = fw_sub.add_parser("policy", help="Set default input/output policy")
-    fw_policy.add_argument("node_name", help="Node name")
-    fw_policy.add_argument("--in-policy", choices=["ACCEPT", "DENY", "REJECT"], default=None,
-                           help="Default input policy")
-    fw_policy.add_argument("--out-policy", choices=["ACCEPT", "DENY", "REJECT"], default=None,
-                           help="Default output policy")
-    fw_policy.set_defaults(func=_node_fw_policy)
-
     # firewall rules
     rules = fw_sub.add_parser("rules", help="Manage node firewall rules")
-    rules.set_defaults(func=_node_fw_rules)
-    rules_sub = rules.add_subparsers(dest="fw_action", title="rule actions", required=False)
+    rules_sub = rules.add_subparsers(dest="fw_action", title="rule actions", required=True)
 
     rules_list = rules_sub.add_parser("list", help="List rules")
     rules_list.add_argument("node_name", help="Node name")
@@ -73,24 +67,13 @@ def register_node_parser(subparsers: argparse._SubParsersAction) -> None:
     rules_upd = rules_sub.add_parser("update", help="Update a rule by position")
     rules_upd.add_argument("node_name", help="Node name")
     rules_upd.add_argument("pos", type=int, help="Rule position")
-    add_firewall_rule_args(rules_upd)
-    for action in rules_upd._actions:
-        if action.dest == "action":
-            action.required = False
-            action.default = None
+    add_firewall_rule_args(rules_upd, update=True)
     rules_upd.set_defaults(func=_node_fw_rule_upd)
 
     rules_del = rules_sub.add_parser("delete", help="Delete a rule by position")
     rules_del.add_argument("node_name", help="Node name")
     rules_del.add_argument("pos", type=int, help="Rule position")
     rules_del.set_defaults(func=_node_fw_rule_del)
-
-    # firewall refs
-    fw_refs = fw_sub.add_parser("refs", help="List firewall references for node")
-    fw_refs.add_argument("node_name", help="Node name")
-    fw_refs.add_argument("--type", default=None, choices=["alias", "ipset", "group"],
-                         help="Filter by reference type")
-    fw_refs.set_defaults(func=_node_fw_refs)
 
     # --- node subscription ---
     subscr = node_sub.add_parser("subscription", help="Show node subscription status")
@@ -175,17 +158,6 @@ def _node_fw_disable(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     return client.put(f"/nodes/{args.node_name}/firewall/options", data={"enable": 0})
 
 
-def _node_fw_policy(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    data: dict = {}
-    if args.in_policy:
-        data["policy_in"] = args.in_policy
-    if args.out_policy:
-        data["policy_out"] = args.out_policy
-    if not data:
-        return {"error": "No policy specified. Use --in-policy or --out-policy"}
-    return client.put(f"/nodes/{args.node_name}/firewall/options", data=data)
-
-
 def _node_fw_rules(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
     return client.get(f"/nodes/{args.node_name}/firewall/rules")
 
@@ -199,17 +171,14 @@ def _node_fw_rule_show(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 
 def _node_fw_rule_upd(args: argparse.Namespace, client: ProxmoxClient) -> dict:
-    data = {k: v for k, v in build_rule_data(args).items() if v is not None and v != 0}
+    data = build_rule_data(args)
+    if not data:
+        return {"error": "No fields to update"}
     return client.put(f"/nodes/{args.node_name}/firewall/rules/{args.pos}", data=data)
 
 
 def _node_fw_rule_del(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     return client.delete(f"/nodes/{args.node_name}/firewall/rules/{args.pos}")
-
-
-def _node_fw_refs(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
-    params = {"type": args.type} if args.type else None
-    return client.get(f"/nodes/{args.node_name}/firewall/refs", params=params)
 
 
 # ---------------------------------------------------------------------------

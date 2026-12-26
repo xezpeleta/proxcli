@@ -31,10 +31,10 @@ class TestHAStatus:
         assert result == data
 
     def test_config(self, mock_httpx_client):
-        data = {"quorum": 3, "manager": "pve01"}
-        mock_httpx_client.add_response(url=f"{_BASE}/config", json={"data": data})
+        mock_httpx_client.add_response(url=f"{_BASE}/resources", json={"data": [{"sid": "vm:100"}]})
+        mock_httpx_client.add_response(url=f"{_BASE}/rules", json={"data": [{"rule": "r1"}]})
         result = _cl_ha_config(argparse.Namespace(), _client())
-        assert result == data
+        assert result == {"resources": [{"sid": "vm:100"}], "rules": [{"rule": "r1"}]}
 
 
 class TestHAResources:

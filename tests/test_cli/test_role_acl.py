@@ -2,8 +2,11 @@
 
 from __future__ import annotations
 
+import argparse
 import subprocess
 import sys
+
+from proxmox.cli.acl import _acl_show
 
 
 def run_proxmox(*args: str) -> subprocess.CompletedProcess:
@@ -222,3 +225,12 @@ class TestACLCLI:
         assert result.returncode == 0
         assert "PUT" in result.stdout
         assert "'delete': 1" in result.stdout
+
+
+def test_acl_show_filters_by_path(mock_httpx_client, client):
+    mock_httpx_client.add_response(
+        url="https://pve:8006/api2/json/access/acl",
+        json={"data": [{"path": "/"}, {"path": "/vms", "roleid": "r"}]},
+    )
+    result = _acl_show(argparse.Namespace(path="/vms"), client)
+    assert result == [{"path": "/vms", "roleid": "r"}]

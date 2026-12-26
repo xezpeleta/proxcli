@@ -111,5 +111,6 @@ class TestBackupRestoreCLI:
         assert "POST" in result.stdout
         # Should use /lxc endpoint, not /qemu
         assert "/lxc" in result.stdout
-        assert "archive" in result.stdout
+        assert "'ostemplate': 'pbs:backup/lxc/100/" in result.stdout
+        assert "'restore': 1" in result.stdout
         assert "200" in result.stdout

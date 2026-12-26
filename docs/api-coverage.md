@@ -40,8 +40,8 @@ its underlying REST API endpoint and HTTP method.
 | `iso detach <vmid>` | PUT | `/nodes/{node}/qemu/{vmid}/config` (ide2=none) |
 | `disk resize <vmid>` | PUT | `/nodes/{node}/qemu/{vmid}/resize` |
 | `disk import <vmid>` | POST | `/nodes/{node}/qemu/{vmid}/disk/import` |
-| `disk detach <vmid>` | PUT | `/nodes/{node}/qemu/{vmid}/config` (disk=none) |
-| `disk remove <vmid>` | PUT | `/nodes/{node}/qemu/{vmid}/config` (delete=disk) |
+| `disk detach <vmid>` | PUT | `/nodes/{node}/qemu/{vmid}/config` (delete=disk) |
+| `disk remove <vmid>` | PUT | `/nodes/{node}/qemu/{vmid}/config` (delete=disk, force=1 with `--force`) |
 | `agent interfaces <vmid>` | GET | `/nodes/{node}/qemu/{vmid}/agent/network-get-interfaces` |
 | `agent osinfo <vmid>` | GET | `/nodes/{node}/qemu/{vmid}/agent/get-osinfo` |
 | `agent fsinfo <vmid>` | GET | `/nodes/{node}/qemu/{vmid}/agent/get-fsinfo` |
@@ -132,7 +132,7 @@ Reach for `proxmox api` with `--dry-run` if you truly need them.
 | Subcommand | Method | API path |
 |---|---|---|
 | `ha status` | GET | `/cluster/ha/status/current` |
-| `ha config` | GET | `/cluster/ha/config` |
+| `ha config` | GET | `/cluster/ha/resources`, `/cluster/ha/rules` |
 | `ha resources list` | GET | `/cluster/ha/resources` |
 | `ha resources show <sid>` | GET | `/cluster/ha/resources/{sid}` |
 | `ha groups list` | GET | `/cluster/ha/groups` |
@@ -146,15 +146,15 @@ omitted for safety.
 | Subcommand | Method | API path |
 |---|---|---|
 | `sdn overview` | GET | `/cluster/sdn` |
-| `sdn pending` | GET | `/cluster/sdn/pending` |
+| `sdn pending` | GET | `/cluster/sdn/{zones,vnets,controllers}`, `.../vnets/{vnet}/subnets` (pending=1) |
 | `sdn zones list` | GET | `/cluster/sdn/zones` |
 | `sdn zones show <zone>` | GET | `/cluster/sdn/zones/{zone}` |
 | `sdn vnets list` | GET | `/cluster/sdn/vnets` |
 | `sdn vnets show <vnet>` | GET | `/cluster/sdn/vnets/{vnet}` |
 | `sdn controllers list` | GET | `/cluster/sdn/controllers` |
 | `sdn controllers show <controller>` | GET | `/cluster/sdn/controllers/{controller}` |
-| `sdn subnets list` | GET | `/cluster/sdn/subnets` |
-| `sdn subnets show <subnet>` | GET | `/cluster/sdn/subnets/{subnet}` |
+| `sdn subnets list` | GET | `/cluster/sdn/vnets/{vnet}/subnets` (each VNet) |
+| `sdn subnets show <subnet>` | GET | `/cluster/sdn/vnets/{vnet}/subnets/{subnet}` |
 | `sdn ipams` | GET | `/cluster/sdn/ipams` |
 | `sdn dns` | GET | `/cluster/sdn/dns` |
 
@@ -207,8 +207,8 @@ omitted for safety.
 | `role update <roleid>` | PUT | `/access/roles/{roleid}` |
 | `role delete <roleid>` | DELETE | `/access/roles/{roleid}` |
 | `acl list` | GET | `/access/acl` |
-| `acl add <path>` | POST | `/access/acl` |
-| `acl delete <path>` | DELETE | `/access/acl` |
+| `acl add <path>` | PUT | `/access/acl` |
+| `acl delete <path>` | PUT | `/access/acl` (delete=1) |
 | `acl show <path>` | GET | `/access/acl` |
 | `pool list` | GET | `/pools` |
 | `pool show <poolid>` | GET | `/pools/{poolid}` |
