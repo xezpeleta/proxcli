@@ -243,7 +243,27 @@ HOISTABLE_FLAGS = GLOBAL_FLAGS - {"--timeout"}
 HOISTABLE_VALUE_FLAGS = GLOBAL_FLAGS_WITH_VALUE - {"--timeout"}
 
 
-def _hoist_global_flags(argv: list[str]) -> list[str]:
+def _command_flags(parser: argparse.ArgumentParser, argv: list[str]) -> set[str]:
+    """Return the option strings that the subcommand named in *argv* defines itself."""
+    flags: set[str] = set()
+    for tok in argv:
+        if tok == "--":
+            break
+        choices: dict[str, argparse.ArgumentParser] = {}
+        for action in parser._actions:
+            if isinstance(action, argparse._SubParsersAction):
+                choices = action.choices
+        if not choices:
+            break
+        if tok in choices:
+            parser = choices[tok]
+            flags.update(parser._option_string_actions)
+    return flags
+
+
+def _hoist_global_flags(
+    argv: list[str], parser: argparse.ArgumentParser | None = None
+) -> list[str]:
     """Relocate global flags that appear *after* the resource to before it.
 
     argparse only registers global flags on the root parser, so without this
@@ -251,6 +271,10 @@ def _hoist_global_flags(argv: list[str]) -> list[str]:
     "unrecognized arguments". Hoisting them in front of the resource makes
     global flags work in either position — the form agents try first
     (`... <subcommand> --flag`) just works.
+
+    A flag that the subcommand defines itself stays in place: in
+    `user create x@pve --password P`, P is the new user's password, not the
+    login password. Pass ``parser`` to detect those.
 
     Everything after a bare `--` is left untouched so positional flag-like
     tokens survive (e.g. `vm agent exec 100 -- ls -la /etc`).
@@ -265,6 +289,8 @@ def _hoist_global_flags(argv: list[str]) -> list[str]:
 
     before = argv[:res_pos]
     rest = argv[res_pos:]
+    own_flags = _command_flags(parser, rest) if parser else set()
+    hoistable = HOISTABLE_FLAGS - own_flags
 
     hoisted: list[str] = []
     kept: list[str] = [rest[0]]  # the resource token itself stays put
@@ -279,12 +305,12 @@ def _hoist_global_flags(argv: list[str]) -> list[str]:
         # `--flag=value` form of a global flag
         if tok.startswith("--") and "=" in tok:
             flag = tok.split("=", 1)[0]
-            if flag in HOISTABLE_FLAGS:
+            if flag in hoistable:
                 hoisted.append(tok)
                 i += 1
                 continue
         # bare `--flag` form
-        if tok in HOISTABLE_FLAGS:
+        if tok in hoistable:
             hoisted.append(tok)
             if tok in HOISTABLE_VALUE_FLAGS and i + 1 < len(rest):
                 hoisted.append(rest[i + 1])
@@ -360,15 +386,25 @@ def _resolve_output(args: argparse.Namespace) -> str:
     return args.output
 
 
+def _is_failure(result: Any) -> bool:
+    """True if a handler's result reports an error (``error`` or ``result: error``)."""
+    return isinstance(result, dict) and (
+        bool(result.get("error")) or result.get("result") == "error"
+    )
+
+
 def main(argv: list[str] | None = None) -> None:
-    """Main entry point."""
+    """Main entry point.
+
+    Exit codes: 0 on success, 1 on any failure, 2 on a command-line usage error.
+    """
     parser = build_root_parser()
 
     effective_argv = argv if argv is not None else sys.argv[1:]
 
     # Relocate global flags that appear after the resource so they parse in
     # either position (e.g. `proxmox vm list --dry-run` == `proxmox --dry-run vm list`).
-    effective_argv = _hoist_global_flags(effective_argv)
+    effective_argv = _hoist_global_flags(effective_argv, parser)
 
     try:
         args = parser.parse_args(effective_argv)
@@ -421,6 +457,8 @@ def main(argv: list[str] | None = None) -> None:
                             columns=_resolve_columns(args),
                         )
                         print(output)
+                if _is_failure(result):
+                    sys.exit(1)
             return
 
         _, overrides = _merge_config(args)
@@ -442,6 +480,12 @@ def main(argv: list[str] | None = None) -> None:
                         result, _resolve_output(args), columns=_resolve_columns(args)
                     )
                     print(output)
+            # A dry-run answers every request with empty data, so an error that
+            # follows one (e.g. "VM 100 not found") is not a real failure.
+            if client.failed_nodes or (
+                _is_failure(result) and not client.dry_run_simulated
+            ):
+                sys.exit(1)
         else:
             # No handler was set — show relevant help
             _print_command_help(args)
@@ -458,7 +502,8 @@ def main(argv: list[str] | None = None) -> None:
             )
         else:
             log_error(str(exc))
-        sys.exit(exc.status_code if exc.status_code > 0 else 1)
+        # Not the HTTP status: exit codes have 8 bits, so 403 would become 147
+        sys.exit(1)
     except ProxmoxError as exc:
         log_error(str(exc))
         sys.exit(1)

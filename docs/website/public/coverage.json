@@ -70,9 +70,16 @@
   {
     "category": "Containers",
     "icon": "Container",
-    "total": 14,
-    "done": 14,
+    "total": 19,
+    "done": 19,
     "groups": [
+      { "name": "Snapshots", "done": 5, "total": 5, "items": [
+        {"name": "snapshot list", "status": "done"},
+        {"name": "snapshot create", "status": "done"},
+        {"name": "snapshot show", "status": "done"},
+        {"name": "snapshot rollback", "status": "done"},
+        {"name": "snapshot delete", "status": "done"}
+      ]},
       { "name": "CRUD", "done": 6, "total": 6, "items": [
         {"name": "list", "status": "done"},
         {"name": "show", "status": "done"},

@@ -150,7 +150,7 @@ sending it to the server:
 $ proxmox --dry-run vm start 100
 POST https://192.168.1.10:8006/api2/json/nodes/pve01/qemu/100/status/start
 Headers:
-  Authorization: PVEAPIToken=agent@pve!agent-token=...
+  Authorization: PVEAPIToken=agent@pve!agent-token=***
   Accept: application/json
 Body: (none)
 ```
@@ -170,7 +170,7 @@ You have access to `proxmox` — a CLI tool for Proxmox VE management.
 Rules:
 - Always use `--output json` to get machine-readable output.
 - Use `--dry-run` first for any destructive action (create, start, stop, delete, snapshot).
-- Exit code 0 means success. Non-zero means failure — read stderr for details.
+- Exit code 0 means success. Non-zero means failure — read the `error` field on stdout, and stderr, for details.
 - Never run `proxmox auth setup` — it requires Administrator privileges.
 - API tokens have scoped permissions. If you get 403, don't escalate — report the missing permission.
 - VM IDs are integers. Node names are hostnames. Both are positional arguments after the action.

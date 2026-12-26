@@ -336,6 +336,7 @@ function CommandReferenceDocInner() {
         { name: 'start <vmid>', desc: 'Start a stopped container' },
         { name: 'stop <vmid>', desc: 'Stop a running container' },
         { name: 'delete <vmid>', desc: 'Delete a container and its rootfs' },
+        { name: 'snapshot … <vmid>', desc: 'Manage snapshots — list, create, show, rollback, delete' },
         { name: 'ip <vmid>', desc: 'Show container IP addresses' },
         { name: 'firewall … <vmid>', desc: 'Manage container firewall — rules list/add/show/update/delete' },
       ],

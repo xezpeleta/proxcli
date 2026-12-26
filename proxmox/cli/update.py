@@ -5,11 +5,10 @@ from __future__ import annotations
 import argparse
 import json
 import subprocess
-import sys
 import urllib.request
 from importlib.metadata import version
 
-from proxmox.utils.logging import log_error
+from proxmox.utils.logging import log_error, log_info
 
 
 def register_update_parser(subparsers: argparse._SubParsersAction) -> None:
@@ -112,7 +111,7 @@ def _update(args: argparse.Namespace, client: object | None = None) -> dict | st
         }
 
     # Run uv tool install
-    log_error(f"Upgrading proxcli from {current} to {latest}...", file=sys.stderr)
+    log_info(f"Upgrading proxcli from {current} to {latest}...")
     try:
         result = subprocess.run(
             ["uv", "tool", "install", "proxcli", "--reinstall"],
@@ -127,6 +126,7 @@ def _update(args: argparse.Namespace, client: object | None = None) -> dict | st
                 "current": current,
                 "latest": latest,
                 "status": "error",
+                "result": "error",
                 "message": f"Upgrade failed: {error_msg}",
             }
     except FileNotFoundError:
@@ -134,6 +134,7 @@ def _update(args: argparse.Namespace, client: object | None = None) -> dict | st
             "current": current,
             "latest": latest,
             "status": "error",
+            "result": "error",
             "message": "uv not found in PATH. Install uv (https://docs.astral.sh/uv/) or upgrade manually with 'uv tool install proxcli --reinstall'.",
         }
     except subprocess.TimeoutExpired:
@@ -141,6 +142,7 @@ def _update(args: argparse.Namespace, client: object | None = None) -> dict | st
             "current": current,
             "latest": latest,
             "status": "error",
+            "result": "error",
             "message": "Upgrade timed out. Try again or upgrade manually.",
         }
 

@@ -13,7 +13,7 @@ proxmox <resource> <action> [id] [--flags]
 - Actions are verbs: `list`, `show`, `create`, `start`, `stop`, `delete`, …
 - Identifiers (vmid, node name, snapshot name, …) are **positional** and come after the action.
 - `--node` is optional for read commands — if you omit it, the CLI finds the node for you.
-- Output is **JSON by default** on stdout; diagnostics go to stderr. Exit codes are Unix-conventional.
+- Output is **JSON by default** on stdout; diagnostics go to stderr. Exit codes: `0` success, `1` any failure (including a failed task or an incomplete list), `2` usage error.
 
 ## Finding things
 
@@ -111,7 +111,7 @@ proxmox vm list --json          # equivalent to --output json
 ## Dry-run
 
 `--dry-run` prints the HTTP method, full URL, headers, and request body, then
-exits **without** calling the API. Use it to verify a write command before
+exits **without** calling the API. Tokens, cookies and passwords are shown as `***`. Use it to verify a write command before
 running it for real.
 
 ```bash
@@ -122,13 +122,14 @@ proxmox --dry-run vm create --node pve01 --vmid 110 --memory 2048 --name app01
 
 Proxmox write operations return a **UPID** (task tracker) and run asynchronously.
 
-- **`vm snapshot create`** returns the UPID with a hint by default:
+- **`vm snapshot create`** (and **`container snapshot create`**) returns the UPID with a hint by default:
 
   ```json
   {"data": "UPID:pve01:…", "async": true, "hint": "Task is async. Poll with: proxmox task wait UPID:pve01:…"}
   ```
 
-- Add **`--wait`** to block until the snapshot finishes (returns `result: ok`/`error`):
+- Add **`--wait`** to block until the snapshot finishes (returns `result: ok`/`error`;
+  a task that finished with warnings is `ok` with a `warnings` count):
 
   ```bash
   proxmox vm snapshot create 100 pre-update --wait

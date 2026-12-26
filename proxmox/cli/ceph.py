@@ -121,8 +121,9 @@ def _ceph_log(args: argparse.Namespace, client: ProxmoxClient) -> list | None:
             for entry in data:
                 entry["_node"] = node_name
                 all_entries.append(entry)
-        except Exception:
-            pass
+        except Exception as exc:
+            if args.node or not _ceph_missing(exc):
+                client.record_node_failure(node_name, exc)
 
     all_entries.sort(key=lambda e: e.get("t", ""), reverse=True)
     entries = all_entries[: args.limit]
@@ -134,6 +135,15 @@ def _ceph_log(args: argparse.Namespace, client: ProxmoxClient) -> list | None:
         }
         for entry in entries
     ]))
+
+
+def _ceph_missing(exc: Exception) -> bool:
+    """True if a node failed only because Ceph is not set up on it."""
+    message = str(exc)
+    return (
+        "binary not installed" in message
+        or "pveceph configuration not initialized" in message
+    )
 
 
 def _flatten_crush_tree(root: dict) -> dict[str, dict]:
@@ -188,6 +198,7 @@ def _ceph_osd(args: argparse.Namespace, client: ProxmoxClient) -> list:
 
     # The CRUSH tree is cluster-wide; query the first node that returns one.
     crush_osds: dict[str, dict] = {}
+    failures: dict[str, Exception] = {}
     for node_name in crush_query_nodes:
         try:
             data = client.get(f"/nodes/{node_name}/ceph/osd")
@@ -195,8 +206,12 @@ def _ceph_osd(args: argparse.Namespace, client: ProxmoxClient) -> list:
             if root:
                 crush_osds = _flatten_crush_tree(root)
                 break
-        except Exception:
-            continue
+        except Exception as exc:
+            if not _ceph_missing(exc):
+                failures[node_name] = exc
+    if not crush_osds:  # no other node made up for the ones that failed
+        for node_name, exc in failures.items():
+            client.record_node_failure(node_name, exc)
 
     results = []
     for node in health_nodes:
@@ -229,8 +244,8 @@ def _ceph_osd(args: argparse.Namespace, client: ProxmoxClient) -> list:
                         "wearout": f"{disk.get('wearout', '')}%" if disk.get("wearout") else "",
                     }
                 )
-        except Exception:
-            pass
+        except Exception as exc:
+            client.record_node_failure(node_name, exc)
 
     return sorted(results, key=lambda r: r["osd"])
 
@@ -277,6 +292,7 @@ def _ceph_pool(args: argparse.Namespace, client: ProxmoxClient) -> list | dict:
             n["node"] for n in all_nodes if isinstance(n, dict) and n.get("node")
         ]
 
+    failures: dict[str, Exception] = {}
     for node_name in query_nodes:
         try:
             data = client.get(f"/nodes/{node_name}/ceph/pool")
@@ -285,9 +301,12 @@ def _ceph_pool(args: argparse.Namespace, client: ProxmoxClient) -> list | dict:
                 return sorted(
                     pools, key=lambda r: (r["pool"] if r["pool"] is not None else 0)
                 )
-        except Exception:
-            continue
+        except Exception as exc:
+            if not _ceph_missing(exc):
+                failures[node_name] = exc
 
+    for node_name, exc in failures.items():
+        client.record_node_failure(node_name, exc)
     return {"error": "No Ceph pool information available (is Ceph running on any node?)"}
 
 
@@ -318,7 +337,7 @@ def _ceph_disks(args: argparse.Namespace, client: ProxmoxClient) -> list:
                         "used": disk.get("used", ""),
                     }
                 )
-        except Exception:
-            pass
+        except Exception as exc:
+            client.record_node_failure(node_name, exc)
 
     return results

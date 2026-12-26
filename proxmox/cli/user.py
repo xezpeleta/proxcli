@@ -25,8 +25,8 @@ def _user_show(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 def _user_create(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     data: dict = {"userid": args.userid}
-    if args.password:
-        data["password"] = args.password
+    if args.new_password:
+        data["password"] = args.new_password
     if args.email:
         data["email"] = args.email
     if args.firstname:
@@ -44,23 +44,28 @@ def _user_create(args: argparse.Namespace, client: ProxmoxClient) -> dict:
 
 def _user_update(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     data: dict = {}
-    if args.password:
-        data["password"] = args.password
     if args.email:
         data["email"] = args.email
     if args.firstname:
         data["firstname"] = args.firstname
     if args.lastname:
         data["lastname"] = args.lastname
-    if args.enable is not False:
-        data["enable"] = 0
+    if args.enable is not None:
+        data["enable"] = int(args.enable)
     if args.expire is not None:
         data["expire"] = args.expire
     if args.group:
         data["groups"] = ",".join(args.group)
-    if not data:
+    if not data and not args.new_password:
         return {"error": "No fields to update"}
-    return client.put(f"/access/users/{args.userid}", data=data)
+    result: dict = {}
+    # The password has its own endpoint. It goes first: it is the change most
+    # likely to be refused, and then nothing else has been modified.
+    if args.new_password:
+        result = client.change_password(args.userid, args.new_password)
+    if data:
+        result = client.put(f"/access/users/{args.userid}", data=data)
+    return result
 
 
 def _user_delete(args: argparse.Namespace, client: ProxmoxClient) -> dict:
@@ -87,7 +92,7 @@ def register_user_parser(subparsers: argparse._SubParsersAction) -> None:
     # user create
     user_create = user_sub.add_parser("create", help="Create user")
     user_create.add_argument("userid", help="User ID (e.g. newuser@pve)")
-    user_create.add_argument("--password", help="User password")
+    user_create.add_argument("--password", dest="new_password", help="User password")
     user_create.add_argument("--enable", action="store_true", default=True,
                              help="Enable user (default)")
     user_create.add_argument("--disable", dest="enable", action="store_false",
@@ -104,7 +109,10 @@ def register_user_parser(subparsers: argparse._SubParsersAction) -> None:
     # user update
     user_update = user_sub.add_parser("update", help="Update user")
     user_update.add_argument("userid", help="User ID (e.g. xezpeleta@pve)")
-    user_update.add_argument("--password", help="New password")
+    user_update.add_argument(
+        "--password", dest="new_password",
+        help="New password (Proxmox does not accept this with an API token)",
+    )
     user_update.add_argument("--enable", action="store_true", default=None,
                              help="Enable user")
     user_update.add_argument("--disable", dest="enable", action="store_false",

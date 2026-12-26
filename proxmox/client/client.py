@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import time
 from datetime import datetime, timezone
 from typing import Any
@@ -11,6 +12,9 @@ import httpx
 
 from proxmox.client.auth import AuthManager
 from proxmox.client.exceptions import AuthError, ProxmoxAPIError
+from proxmox.utils.helpers import attach_node
+from proxmox.utils.logging import log_error
+from proxmox.utils.redact import redact_body, redact_headers
 
 
 def _log_line(entry: dict) -> str:
@@ -70,6 +74,11 @@ class ProxmoxClient:
         self._verbose = verbose
         self._username: str | None = None
         self._password: str | None = None
+        # Set when a dry-run answered a request with empty data, so a handler's
+        # "not found" says nothing about the real cluster.
+        self.dry_run_simulated = False
+        # Nodes that could not be queried while listing across the cluster.
+        self.failed_nodes: list[str] = []
 
     # ------------------------------------------------------------------
     # Public HTTP methods
@@ -96,9 +105,9 @@ class ProxmoxClient:
 
         self._debug(f"{method} {full_url}")
         if content:
-            self._debug(f"  content: {content[:200]}")
+            self._debug(f"  content: {redact_body(content)[:200]}")
         elif data:
-            self._debug(f"  body: {data}")
+            self._debug(f"  body: {redact_body(data)}")
 
         if self._dry_run:
             self._print_dry_run(method, full_url, data or {"content": content})
@@ -144,8 +153,7 @@ class ProxmoxClient:
         full_url = f"{self._base_url}/api2/json{path}"
 
         if self._dry_run:
-            print(f"POST {full_url}")
-            print(f"Headers: {self._auth.get_headers()}")
+            self._print_dry_run("POST", full_url, None)
             print(f"File: {file_path} (content={content_type})")
             return {}
 
@@ -192,6 +200,14 @@ class ProxmoxClient:
         """Store credentials for lazy / auto-refresh authentication."""
         self._username = username
         self._password = password
+
+    def change_password(self, userid: str, password: str) -> dict[str, Any] | list[Any]:
+        """Set the password of a user. Proxmox refuses this with an API token."""
+        data = {"userid": userid, "password": password}
+        # Everybody but root@pam must confirm with their own login password
+        if self._password and self._username != "root@pam":
+            data["confirmation-password"] = self._password
+        return self.put("/access/password", data=data)
 
     def authenticate(self) -> None:
         """Explicitly authenticate the client (password method)."""
@@ -296,6 +312,9 @@ class ProxmoxClient:
                 body = resp.json()
             except Exception:
                 body = {"message": resp.text}
+            # Some errors carry their message only in the HTTP reason phrase
+            if isinstance(body, dict) and not body.get("message") and not body.get("errors"):
+                body["message"] = resp.reason_phrase
             raise ProxmoxAPIError(resp.status_code, body, url)
 
         # Unwrap Proxmox JSON envelope
@@ -303,10 +322,21 @@ class ProxmoxClient:
         return envelope.get("data", envelope)
 
     def _print_dry_run(self, method: str, url: str, data: dict[str, Any] | None) -> None:
+        self.dry_run_simulated = True
         print(f"{method} {url}")
-        print(f"Headers: {self._auth.get_headers()}")
+        print(f"Headers: {redact_headers(self._auth.get_headers())}")
         if data:
-            print(f"Body: {data}")
+            print(f"Body: {redact_body(data)}")
+
+    def record_node_failure(self, node: str, exc: Exception) -> None:
+        """Warn that *node* could not be queried, so the output is incomplete.
+
+        ``main()`` ends with a non-zero exit code when any node was recorded.
+        """
+        if node in self.failed_nodes:
+            return
+        self.failed_nodes.append(node)
+        log_error(f"node '{node}' could not be queried, the list is incomplete: {exc}")
 
     def _debug(self, message: str) -> None:
         if self._verbose:
@@ -329,6 +359,7 @@ class ProxmoxClient:
 
         Polls ``GET /nodes/{node}/tasks/{upid}/status`` until the task is
         ``stopped`` (returning ``ok``/``error``) or ``timeout_s`` elapses.
+        A task that finished with warnings is ``ok``, with a ``warnings`` count.
 
         In ``--dry-run`` mode it performs a single status probe (so the GET is
         printed) and returns a synthetic ``ok`` result without looping.
@@ -356,10 +387,20 @@ class ProxmoxClient:
 
             if status.get("status") == "stopped":
                 exitstatus = status.get("exitstatus", "")
-                status["_node"] = node
+                attach_node(status, node)
                 status["elapsed_ms"] = int((time.monotonic() - started) * 1000)
                 if exitstatus == "OK":
                     return {"data": status, "result": "ok", "upid": upid}
+                # Proxmox reports "WARNINGS: <count>" for a task that did finish
+                warned = re.fullmatch(r"WARNINGS: (\d+)", str(exitstatus))
+                if warned:
+                    return {
+                        "data": status,
+                        "result": "ok",
+                        "warnings": int(warned.group(1)),
+                        "exitstatus": exitstatus,
+                        "upid": upid,
+                    }
                 return {
                     "data": status,
                     "result": "error",
