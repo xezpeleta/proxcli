@@ -74,8 +74,8 @@ def _task_list(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
                     if isinstance(t, dict):
                         attach_node(t, node_name)
                     tasks.append(t)
-        except Exception:
-            pass
+        except Exception as exc:
+            client.record_node_failure(node_name, exc)
     return tasks
 
 
@@ -94,37 +94,9 @@ def _task_log(args: argparse.Namespace, client: ProxmoxClient) -> None:
 def _task_wait(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     """Block until a task completes.
 
-    Polls ``GET /nodes/{node}/tasks/{upid}/status`` until the task
-    reaches a terminal state (``ok`` or ``error``) or timeout expires.
+    A task that finished with warnings counts as ``ok`` (with a ``warnings``
+    count); see ``ProxmoxClient.wait_for_task``.
     """
-    import time
-
-    node = _extract_node_from_upid(args.upid)
-    if not node:
-        return {"error": f"Could not extract node from UPID: {args.upid}"}
-
-    started = time.monotonic()
-    timeout_s = args.timeout / 1000.0
-    poll_s = args.poll / 1000.0
-
-    while True:
-        status = client.get(f"/nodes/{node}/tasks/{args.upid}/status")
-        if not isinstance(status, dict):
-            return {"error": "Failed to read task status", "detail": status}
-
-        if status.get("status") == "stopped":
-            exitstatus = status.get("exitstatus", "")
-            attach_node(status, node)
-            status["elapsed_ms"] = int((time.monotonic() - started) * 1000)
-            if exitstatus == "OK":
-                return {"data": status, "result": "ok"}
-            return {"data": status, "result": "error", "exitstatus": exitstatus}
-
-        elapsed = time.monotonic() - started
-        if elapsed >= timeout_s:
-            return {
-                "error": f"Task did not complete within {args.timeout}ms",
-                "current_status": status.get("status"),
-            }
-
-        time.sleep(poll_s)
+    return client.wait_for_task(
+        args.upid, timeout_s=args.timeout / 1000.0, poll_s=args.poll / 1000.0
+    )

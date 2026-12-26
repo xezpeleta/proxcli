@@ -5,6 +5,46 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.24.0] - 2026-12-26
+
+### Security
+- **`--dry-run` and `--verbose` no longer print secrets** (#1). The API token
+  secret, session cookie, CSRF token, and secret body fields (`password`,
+  `cipassword`, …) are shown as `***`. If you used `--dry-run` with an agent or
+  in CI, the token may be in its history or logs: consider creating a new one.
+
+### Added
+- **`container snapshot`** — `list`, `create`, `show`, `rollback`, `delete`,
+  with the same `--wait` and `--if-not-exists` as `vm snapshot` (#5).
+
+### Changed
+- **Exit codes: 1 for any failure** (#2). Results with `error` or
+  `"result": "error"` used to end with 0, and HTTP errors with the status
+  modulo 256 (403 became 147). Usage errors still end with 2. A `--dry-run`
+  whose lookup had no real data to answer it still ends with 0.
+
+### Fixed
+- `task wait` and `--wait` report a task that finished with warnings as
+  `"result": "ok"` with a `warnings` count, not as an error (#4).
+- `vm list` and `container list` no longer hide a node that fails: they print
+  the guests of the other nodes, warn on stderr, and end with 1 (#3).
+- **`user update` no longer disables the account.** Every `user update` without
+  `--disable` sent `enable=0`, and `--disable` sent nothing. Check the accounts
+  that you changed with it.
+- `--password` of `user create`, `user update` and `container create`, and
+  `--url` of `vm disk import`, were taken as the global login flags and
+  dropped. After the subcommand they now belong to it; put the login
+  `--password` before the resource.
+- `user update --password` uses `/access/password`, the endpoint that can change
+  it. Proxmox accepts it only with a password login, not with an API token.
+- `vm snapshot show` shows the snapshot's configuration, not an API index.
+- `task list` and `ceph log`/`osd`/`disks`/`pool` report the nodes that fail.
+  Nodes without Ceph are still skipped.
+- `proxmox update` no longer crashes when it starts an upgrade, and a failed
+  upgrade ends with 1.
+- VM and container commands no longer say "not found" when the node lookup
+  itself failed; they report the API error.
+
 ## [0.23.0] - 2026-09-28
 
 ### Security

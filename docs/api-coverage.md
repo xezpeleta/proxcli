@@ -1,6 +1,6 @@
 # proxcli API Coverage
 
-Last updated: 2026-09-28
+Last updated: 2026-12-26
 
 The coverage visualization above shows at a glance which Proxmox VE API
 areas are fully implemented, partially covered, or not yet started.
@@ -29,7 +29,7 @@ its underlying REST API endpoint and HTTP method.
 | `set <vmid>` | PUT | `/nodes/{node}/qemu/{vmid}/config` (cloud-init keys, `--option key=value`, `--tag`, `--clear-tags`) |
 | `snapshot list <vmid>` | GET | `/nodes/{node}/qemu/{vmid}/snapshot` |
 | `snapshot create <vmid>` | POST | `/nodes/{node}/qemu/{vmid}/snapshot` |
-| `snapshot show <vmid> <name>` | GET | `/nodes/{node}/qemu/{vmid}/snapshot/{snapname}` |
+| `snapshot show <vmid> <name>` | GET | `/nodes/{node}/qemu/{vmid}/snapshot/{snapname}/config` |
 | `snapshot rollback <vmid> <name>` | POST | `/nodes/{node}/qemu/{vmid}/snapshot/{snapname}/rollback` |
 | `snapshot delete <vmid> <name>` | DELETE | `/nodes/{node}/qemu/{vmid}/snapshot/{snapname}` |
 | `clone <vmid>` | POST | `/nodes/{node}/qemu/{vmid}/clone` |
@@ -73,6 +73,11 @@ its underlying REST API endpoint and HTTP method.
 | `create` | POST | `/nodes/{node}/lxc` |
 | `start <vmid>` | POST | `/nodes/{node}/lxc/{vmid}/status/start` |
 | `stop <vmid>` | POST | `/nodes/{node}/lxc/{vmid}/status/stop` |
+| `snapshot list <vmid>` | GET | `/nodes/{node}/lxc/{vmid}/snapshot` |
+| `snapshot create <vmid> <name>` | POST | `/nodes/{node}/lxc/{vmid}/snapshot` |
+| `snapshot show <vmid> <name>` | GET | `/nodes/{node}/lxc/{vmid}/snapshot/{snapname}/config` |
+| `snapshot rollback <vmid> <name>` | POST | `/nodes/{node}/lxc/{vmid}/snapshot/{snapname}/rollback` |
+| `snapshot delete <vmid> <name>` | DELETE | `/nodes/{node}/lxc/{vmid}/snapshot/{snapname}` |
 | `delete <vmid>` | DELETE | `/nodes/{node}/lxc/{vmid}` |
 | `ip <vmid>` | GET | `/nodes/{node}/lxc/{vmid}/interfaces` |
 | `firewall … <vmid>` | CRUD | `/nodes/{node}/lxc/{vmid}/firewall/*` |
@@ -194,7 +199,7 @@ omitted for safety.
 | `user list` | GET | `/access/users` |
 | `user show <userid>` | GET | `/access/users/{userid}` |
 | `user create <userid>` | POST | `/access/users` |
-| `user update <userid>` | PUT | `/access/users/{userid}` |
+| `user update <userid>` | PUT | `/access/users/{userid}`, `/access/password` (`--password`) |
 | `user delete <userid>` | DELETE | `/access/users/{userid}` |
 | `role list` | GET | `/access/roles` |
 | `role show <roleid>` | GET | `/access/roles/{roleid}` |

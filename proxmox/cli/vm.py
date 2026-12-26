@@ -6,6 +6,7 @@ import argparse
 from typing import Any
 
 from proxmox.cli.firewall_helpers import add_firewall_rule_args, build_rule_data
+from proxmox.cli.snapshot_helpers import add_snapshot_create_args, create_snapshot
 from proxmox.client.client import ProxmoxClient
 from proxmox.utils.helpers import attach_node, resolve_vmid, vmid_type
 
@@ -249,24 +250,9 @@ def register_vm_parser(subparsers: argparse._SubParsersAction) -> None:
     snap_create = snap_sub.add_parser("create", help="Create a snapshot")
     snap_create.add_argument("vmid", type=vmid_type, help="VM ID")
     snap_create.add_argument("snapname", help="Snapshot name")
-    snap_create.add_argument("--node", help="Node name (auto-detected if omitted)")
-    snap_create.add_argument("--description", default=None, help="Snapshot description")
+    add_snapshot_create_args(snap_create)
     snap_create.add_argument("--vmstate", type=int, choices=[0, 1], default=0,
                              help="Include RAM state (1=yes, 0=no, default: 0)")
-    snap_create.add_argument(
-        "--if-not-exists",
-        action="store_true",
-        help="Succeed (no-op) if a snapshot with this name already exists",
-    )
-    snap_create.add_argument(
-        "--wait",
-        action="store_true",
-        help="Block until the snapshot task finishes (otherwise returns the UPID immediately)",
-    )
-    snap_create.add_argument(
-        "--timeout", type=int, default=300,
-        help="Max seconds to wait with --wait (default: 300)",
-    )
     snap_create.set_defaults(func=_vm_snapshot_create)
 
     snap_show = snap_sub.add_parser("show", help="Show snapshot details")
@@ -462,14 +448,12 @@ def _resolve_node(client: ProxmoxClient, node: str | None, vmid: int) -> str | N
     if node:
         return node
     # Try cluster resources lookup
-    try:
-        resources = client.get("/cluster/resources", params={"type": "vm"})
-        if isinstance(resources, list):
-            for r in resources:
-                if r.get("vmid") == vmid:
-                    return r.get("node")
-    except Exception:
-        pass
+    # An API error is raised on purpose: it does not mean "guest not found"
+    resources = client.get("/cluster/resources", params={"type": "vm"})
+    if isinstance(resources, list):
+        for r in resources:
+            if r.get("vmid") == vmid:
+                return r.get("node")
     return None
 
 
@@ -505,8 +489,8 @@ def _vm_list(args: argparse.Namespace, client: ProxmoxClient) -> dict | list:
                         if isinstance(vm, dict):
                             attach_node(vm, node_name)
                         vms.append(vm)
-            except Exception:
-                pass
+            except Exception as exc:
+                client.record_node_failure(node_name, exc)
 
     # Client-side name filter — the Proxmox /qemu endpoint has no name filter,
     # so "find VM by hostname" otherwise means list-all + grep in the caller.
@@ -1293,7 +1277,7 @@ def _vm_cloudinit_generate(args: argparse.Namespace, client: ProxmoxClient) -> d
     return {"data": result} if isinstance(result, (str, type(None))) or not isinstance(result, dict) else result
 
 
-def _vm_cloudinit_dump(args: argparse.Namespace, client: ProxmoxClient) -> str:
+def _vm_cloudinit_dump(args: argparse.Namespace, client: ProxmoxClient) -> str | dict:
     """Dump generated cloud-init config for inspection.
 
     Returns the raw cloud-init YAML as a string (not wrapped in a dict),
@@ -1301,7 +1285,7 @@ def _vm_cloudinit_dump(args: argparse.Namespace, client: ProxmoxClient) -> str:
     """
     node = _resolve_node(client, args.node, args.vmid)
     if not node:
-        return "Error: VM not found"
+        return {"error": f"VM {args.vmid} not found"}
     result = client.get(
         f"/nodes/{node}/qemu/{args.vmid}/cloudinit/dump",
         params={"type": args.cloudinit_type},
@@ -1336,57 +1320,15 @@ def _vm_snapshot_create(args: argparse.Namespace, client: ProxmoxClient) -> dict
     node = _resolve_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
-
-    # --if-not-exists: idempotent retries. Agents re-run commands on failure,
-    # so a duplicate snapshot should be a clean no-op, not a 400.
-    if args.if_not_exists:
-        existing = client.get(f"/nodes/{node}/qemu/{args.vmid}/snapshot")
-        if isinstance(existing, list):
-            for snap in existing:
-                if isinstance(snap, dict) and snap.get("name") == args.snapname:
-                    return {
-                        "data": {"name": args.snapname, "vmid": args.vmid},
-                        "result": "already_exists",
-                        "node": node,
-                        "_node": node,
-                        "hint": f"Snapshot '{args.snapname}' already exists; no action taken.",
-                    }
-
-    data: dict = {"snapname": args.snapname}
-    if args.description:
-        data["description"] = args.description
-    if args.vmstate:
-        data["vmstate"] = args.vmstate
-    result = client.post(f"/nodes/{node}/qemu/{args.vmid}/snapshot", data=data)
-
-    # Proxmox returns the task UPID as the data string. Surface it clearly so
-    # an agent knows the task is async and how to wait for it.
-    upid = result if isinstance(result, str) and result.startswith("UPID") else None
-    if upid and args.wait:
-        waited = client.wait_for_task(upid, timeout_s=args.timeout)
-        waited["vmid"] = args.vmid
-        waited["snapname"] = args.snapname
-        attach_node(waited, node)
-        return waited
-
-    if upid:
-        return {
-            "data": upid,
-            "vmid": args.vmid,
-            "snapname": args.snapname,
-            "node": node,
-            "_node": node,
-            "async": True,
-            "hint": f"Snapshot task started. Run `proxmox task wait {upid}` to block until it completes.",
-        }
-    return result if isinstance(result, dict) else {"data": result}
+    return create_snapshot(args, client, node, "qemu")
 
 
 def _vm_snapshot_show(args: argparse.Namespace, client: ProxmoxClient) -> dict:
     node = _resolve_node(client, args.node, args.vmid)
     if not node:
         return {"error": f"VM {args.vmid} not found"}
-    result = client.get(f"/nodes/{node}/qemu/{args.vmid}/snapshot/{args.snapname}")
+    # The path without /config only returns an index of its sub-paths
+    result = client.get(f"/nodes/{node}/qemu/{args.vmid}/snapshot/{args.snapname}/config")
     if isinstance(result, dict):
         attach_node(result, node)
         result["_vmid"] = args.vmid

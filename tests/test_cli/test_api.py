@@ -155,7 +155,7 @@ class TestAPICLI:
             "--api-token", "root@pam!test=abc123",
             "api",
         )
-        assert result.returncode == 0  # handler returns an error dict, not a crash
+        assert result.returncode == 1
         assert "method is required" in result.stdout
 
     def test_api_help_epilog_documents_path_conventions(self):

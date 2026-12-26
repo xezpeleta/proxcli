@@ -223,6 +223,13 @@ proxmox vm snapshot show <vmid> <snapname> [--node <node>]
 proxmox vm snapshot rollback <vmid> <snapname> [--start 1]
 proxmox vm snapshot delete <vmid> <snapname> [--force 1]
 
+# Container snapshots
+proxmox container snapshot list <vmid> [--node <node>]
+proxmox container snapshot create <vmid> <snapname> [--description <text>] [--wait] [--if-not-exists]
+proxmox container snapshot show <vmid> <snapname> [--node <node>]
+proxmox container snapshot rollback <vmid> <snapname> [--start 1]
+proxmox container snapshot delete <vmid> <snapname> [--force 1]
+
 # VM guest agent
 proxmox vm agent interfaces <vmid> [--node <node>]
 
@@ -470,6 +477,8 @@ proxmox user update <userid> [--password <pw>] [--email <email>] [--enable|--dis
 proxmox user delete <userid>
 ```
 
+`user update --password` needs a password login: Proxmox does not let API tokens change passwords.
+
 ### Role
 
 ```bash
@@ -530,7 +539,7 @@ ACL write operations require the `Permissions.Modify` privilege
 
 ## AI Agent Usage
 
-Every command emits valid JSON by default (stdout) and diagnostic messages on stderr. Exit codes follow Unix conventions. The package installs **two** binaries — `proxmox` and `proxcli` — use either.
+Every command emits valid JSON by default (stdout) and diagnostic messages on stderr. Exit codes: `0` success, `1` any failure (including a failed task or an incomplete list), `2` usage error. The package installs **two** binaries — `proxmox` and `proxcli` — use either.
 
 See [`docs/agent-guide.md`](docs/agent-guide.md) for the full reference. Highlights:
 
@@ -579,7 +588,7 @@ Running `proxmox` with no arguments prints a short cheat sheet of these patterns
 
 ### Global flag placement
 
-Global flags (`--dry-run`, `--output`, `--columns`, `--insecure`, `--verbose`, `--url`, `--username`, `--password`, `--api-token`, `--json`) may appear **before or after** the subcommand — the CLI relocates them internally. One exception: `--timeout` is **not** relocated, because `task wait` and `vm agent exec` define their own `--timeout` with different units. Put `--timeout` before the resource when you mean the request timeout.
+Global flags (`--dry-run`, `--output`, `--columns`, `--insecure`, `--verbose`, `--url`, `--username`, `--password`, `--api-token`, `--json`) may appear **before or after** the subcommand — the CLI relocates them internally. A flag that the subcommand defines itself belongs to the subcommand: in `user create x@pve --password P`, `P` is the new user's password, so put the login `--password` before the resource. Also, `--timeout` is **not** relocated, because `task wait` and `vm agent exec` define their own `--timeout` with different units. Put `--timeout` before the resource when you mean the request timeout.
 
 ## Development
 
