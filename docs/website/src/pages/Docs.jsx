@@ -286,7 +286,7 @@ function CommandReferenceDocInner() {
         { name: 'suspend <vmid>', desc: 'Suspend VM to disk (hibernate)' },
         { name: 'resume <vmid>', desc: 'Resume a suspended VM' },
         { name: 'delete <vmid>', desc: 'Permanently delete a VM and all its disks' },
-        { name: 'clone <vmid>', desc: 'Clone a VM (--newid, --full or linked, --name)' },
+        { name: 'clone <vmid>', desc: 'Clone a VM (--newid, --name, --full 0 for a linked clone)' },
         { name: 'migrate <vmid>', desc: 'Migrate a VM to another node (--target, --online)' },
         { name: 'template <vmid>', desc: 'Convert a VM into a template' },
         { name: 'ip <vmid>', desc: 'Show IP addresses (requires guest agent)' },
@@ -396,12 +396,12 @@ function CommandReferenceDocInner() {
       desc: 'Network interface inspection — bridges, bonds, VLANs, physical NICs.',
       subcommands: [
         { name: 'list', desc: 'List network interfaces on nodes' },
-        { name: 'show <node> <iface>', desc: 'Show detailed interface configuration' },
+        { name: 'show <iface>', desc: 'Show detailed interface configuration' },
       ],
       examples: [
         'proxmox network list --node pve01',
         'proxmox network list --type bond',
-        'proxmox network show pve01 vmbr0',
+        'proxmox network show vmbr0 --node pve01',
       ],
     },
     {
@@ -410,7 +410,7 @@ function CommandReferenceDocInner() {
       desc: 'Cluster status, logs, options, firewall, and HA/SDN inspection (read-only).',
       subcommands: [
         { name: 'status', desc: 'Show cluster quorum status and node membership' },
-        { name: 'log', desc: 'Show cluster task log (--max N to limit entries)' },
+        { name: 'log', desc: 'Show cluster task log (--limit N to limit entries)' },
         { name: 'options', desc: 'Show cluster-wide configuration options' },
         { name: 'firewall …', desc: 'Manage cluster-level firewall', nested: [
           { name: 'options', desc: 'Show firewall options (enable, policy, ebtables, log level)' },
@@ -442,7 +442,7 @@ function CommandReferenceDocInner() {
       ],
       examples: [
         'proxmox cluster status',
-        'proxmox cluster log --max 50',
+        'proxmox cluster log --limit 50',
         'proxmox cluster ha resources',
         'proxmox cluster sdn zones',
         'proxmox cluster firewall rules list',
@@ -478,7 +478,7 @@ function CommandReferenceDocInner() {
       ],
       examples: [
         'proxmox task list',
-        'proxmox task list --node pve01 --limit 20',
+        'proxmox task list --node pve01',
         'proxmox task wait UPID:pve01:000A1B2C:... --timeout 60000',
         'proxmox task log UPID:pve01:000A1B2C:... --follow',
       ],
@@ -499,7 +499,7 @@ function CommandReferenceDocInner() {
       examples: [
         'proxmox backup list --node pve01',
         'proxmox backup create --node pve01 --vmid 100 --storage local --mode snapshot',
-        'proxmox backup delete --node pve01 --id vzdump-qemu-100-2024_01_01',
+        'proxmox backup delete local:backup/vzdump-qemu-100-2026_01_01-00_00_00.vma.zst',
       ],
     },
     {
@@ -516,7 +516,7 @@ function CommandReferenceDocInner() {
       examples: [
         'proxmox user list',
         'proxmox user show joe@pve',
-        'proxmox user create agent@pve --comment "CI agent user"',
+        'proxmox user create agent@pve --email ci@example.com',
       ],
     },
     {
@@ -532,7 +532,7 @@ function CommandReferenceDocInner() {
       ],
       examples: [
         'proxmox role list',
-        'proxmox role create proxcli-agent --privileges Sys.Audit,VM.Audit,VM.Allocate',
+        'proxmox role create proxcli-agent --privs Sys.Audit,VM.Audit,VM.Allocate',
       ],
     },
     {
@@ -591,6 +591,19 @@ function CommandReferenceDocInner() {
       ],
       examples: [
         'proxmox update',
+      ],
+    },
+    {
+      resource: 'skill',
+      icon: Bot,
+      desc: 'Teach an AI agent (Claude Code, Codex and others) to use proxcli safely.',
+      subcommands: [
+        { name: 'install', desc: 'Install the skill for your agent (--agent claude|codex|all, --project, --force)' },
+        { name: 'show', desc: 'Print the skill' },
+      ],
+      examples: [
+        'proxmox skill install',
+        'proxmox skill install --agent all --project',
       ],
     },
     {

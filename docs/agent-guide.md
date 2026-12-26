@@ -3,13 +3,15 @@
 A concise reference for AI agents (and humans driving them) using **proxcli**.
 The package installs two binaries — `proxmox` and `proxcli` — they are identical.
 
+To teach these rules to your agent, run `proxmox skill install`.
+
 ## Mental model
 
 ```
 proxmox <resource> <action> [id] [--flags]
 ```
 
-- Resources are nouns: `vm`, `container`, `node`, `storage`, `cluster`, `task`, `pool`, `network`, `ceph`, `backup`, `acl`, `user`, `role`, `auth`, `api`, `update`.
+- Resources are nouns: `vm`, `container`, `node`, `storage`, `cluster`, `task`, `pool`, `network`, `ceph`, `backup`, `acl`, `user`, `role`, `auth`, `api`, `skill`, `update`.
 - Actions are verbs: `list`, `show`, `create`, `start`, `stop`, `delete`, …
 - Identifiers (vmid, node name, snapshot name, …) are **positional** and come after the action.
 - `--node` is optional for read commands — if you omit it, the CLI finds the node for you.

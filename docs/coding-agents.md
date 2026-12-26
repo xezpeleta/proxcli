@@ -16,8 +16,23 @@ tools they can trust. proxcli provides exactly that:
 | **Reliable exit codes** | `0` on success, non-zero on failure. No ambiguous returns. |
 | **Dry-run mode** | `--dry-run` prints the HTTP request without executing it. Agents can plan before acting. |
 | **Least-privilege auth** | API tokens with scoped roles mean agents only get the permissions they need — never full root. |
-| **Single binary** | `proxmox` is all an agent needs. No plugins, no shell pipelines, no dependencies to install at runtime. |
+| **One command** | `proxmox` is all an agent needs. No plugins, no shell on the node. |
 | **Self-documenting** | `proxmox --help` generates the full command tree from the parser. Agents can discover capabilities. |
+
+## Install the skill
+
+A skill tells the agent which commands exist and how to use them safely: look
+first, preview with `--dry-run`, ask before deleting, and stop on a 403.
+
+```bash
+proxmox skill install                    # Claude Code (~/.claude/skills)
+proxmox skill install --agent codex      # Codex and others (~/.agents/skills)
+proxmox skill install --agent all
+proxmox skill install --project          # only for the current project
+```
+
+Run it again after you update proxcli. It does not replace a skill that is
+different, unless you add `--force`. `proxmox skill show` prints it.
 
 ## Sandbox setup
 

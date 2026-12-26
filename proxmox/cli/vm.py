@@ -118,7 +118,7 @@ def register_vm_parser(subparsers: argparse._SubParsersAction) -> None:
                            help="Target node (default: same as source)")
     vm_clone.add_argument("--target-storage", default=None, dest="target_storage",
                            help="Target storage (default: same as source)")
-    vm_clone.add_argument("--full", type=int, choices=[0, 1], default=1,
+    vm_clone.add_argument("--full", type=int, choices=[0, 1], default=1, nargs="?", const=1,
                            help="Full clone (1) or linked clone (0). Default: 1 (full)")
     vm_clone.add_argument("--description", default=None, help="Description for the cloned VM")
     vm_clone.add_argument("--pool", default=None, help="Add the clone to a pool")

@@ -10,6 +10,13 @@ from proxmox.client.auth import AuthManager
 from proxmox.client.client import ProxmoxClient
 
 
+@pytest.fixture(autouse=True)
+def no_proxmox_env(monkeypatch):
+    """Keep the credentials of the developer's shell out of the tests."""
+    for name in ("URL", "USERNAME", "TOKEN_ID", "TOKEN_SECRET", "VERIFY_TLS"):
+        monkeypatch.delenv(f"PROXMOX_{name}", raising=False)
+
+
 @pytest.fixture
 def auth_manager():
     """Return a fresh AuthManager."""

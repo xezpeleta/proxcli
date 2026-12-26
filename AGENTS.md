@@ -112,6 +112,10 @@ def build_rule_data(args: argparse.Namespace) -> dict[str, Any]:
 - `tests/test_api_schema.py` runs every command with every flag against the official API schema. After a Proxmox VE release, refresh it with `python tests/schema/update.py <version>`
 - Dry-run tests verify the URL, method, and body without real network calls
 
+## Agent skill
+
+`proxmox/skills/proxcli/SKILL.md` ships in the package and `proxmox skill install` copies it. Keep it short, and update it when a command in it changes: `tests/test_cli/test_skill.py` checks that its commands exist.
+
 ## Versioning
 
 The version string is read from `importlib.metadata.version('proxcli')` — never hardcoded in source.

@@ -5,6 +5,26 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.26.0] - 2026-12-26
+
+### Added
+- **`skill install` and `skill show`** — teach an AI agent to use proxcli.
+  Installs for Claude Code by default; `--agent codex` uses `.agents/skills`.
+- **Credentials from environment variables** — `PROXMOX_URL`,
+  `PROXMOX_USERNAME`, `PROXMOX_TOKEN_ID`, `PROXMOX_TOKEN_SECRET` and
+  `PROXMOX_VERIFY_TLS`. The website and the docs described some of them, but
+  proxcli did not read them.
+- A `LICENSE` file (MIT, as before).
+
+### Changed
+- `vm clone --full` works without a value. `--full 0` still makes a linked clone.
+- The website explains first how to let an agent work without root.
+
+### Fixed
+- `--password` was ignored when `credentials.json` had an API token. With
+  `--url`, that token was sent to the other server.
+- Wrong commands on the website and in the docs. A test now checks them all.
+
 ## [0.25.0] - 2026-12-26
 
 Support for new features of Proxmox VE 9.x.

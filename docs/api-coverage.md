@@ -248,6 +248,7 @@ omitted for safety.
 | `auth setup` | — | Config file (local) |
 | `auth check` | — | Config file (local) |
 | `completion bash\|zsh\|fish` | — | Local generation |
+| `skill install`, `skill show` | — | Local files |
 
 ---
 

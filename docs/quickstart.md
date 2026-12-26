@@ -69,9 +69,22 @@ export PROXMOX_TOKEN_SECRET=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
 ```bash
 export PROXMOX_URL=https://pve.example.com:8006
 export PROXMOX_USERNAME=root@pam
-# You will be prompted for a password, or:
+export PROXMOX_PASSWORD=...
+proxmox vm list
+# Or, to keep the password out of the environment:
 echo $PASSWORD | proxmox --password-stdin vm list
 ```
+
+### Environment variables
+
+| Variable | Meaning |
+|---|---|
+| `PROXMOX_URL` | API URL |
+| `PROXMOX_TOKEN_ID`, `PROXMOX_TOKEN_SECRET` | API token (`user@realm!name` and its secret). Set both |
+| `PROXMOX_USERNAME`, `PROXMOX_PASSWORD` | Login with a password, when there is no token |
+| `PROXMOX_VERIFY_TLS` | `false` for a self-signed certificate |
+
+They replace the values of `credentials.json`.
 
 ### Credential overrides
 

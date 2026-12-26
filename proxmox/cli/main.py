@@ -11,7 +11,7 @@ from typing import Any
 from proxmox.client.auth import AuthManager
 from proxmox.client.client import ProxmoxClient
 from proxmox.client.exceptions import ConfigError, ProxmoxAPIError, ProxmoxError
-from proxmox.config.config import ConfigLoader
+from proxmox.config.config import ConfigLoader, env_credentials
 from proxmox.config.models import AuthMethod as AuthMethodModel
 from proxmox.config.models import Credentials
 from proxmox.output.formatter import format_output
@@ -78,6 +78,7 @@ def build_root_parser() -> argparse.ArgumentParser:
     from proxmox.cli.node import register_node_parser
     from proxmox.cli.pool import register_pool_parser
     from proxmox.cli.role import register_role_parser
+    from proxmox.cli.skill import register_skill_parser
     from proxmox.cli.storage import register_storage_parser
     from proxmox.cli.tasks import register_task_parser
     from proxmox.cli.update import register_update_parser
@@ -94,6 +95,7 @@ def build_root_parser() -> argparse.ArgumentParser:
     register_network_parser(subparsers)
     register_pool_parser(subparsers)
     register_container_parser(subparsers)
+    register_skill_parser(subparsers)
     register_storage_parser(subparsers)
     register_cluster_parser(subparsers)
     register_completion_parser(subparsers)
@@ -133,7 +135,11 @@ def _merge_config(args: argparse.Namespace) -> tuple[Credentials | None, dict[st
             overrides["api_token_id"] = creds.api_token_id
             overrides["api_token_secret"] = creds.api_token_secret
 
-    # Env var override
+    # Env var override. The variables also work without a config file.
+    env = env_credentials()
+    for key in ("url", "username", "api_token_id", "api_token_secret", "verify_tls"):
+        if key in env:
+            overrides[key] = env[key]
     env_password = os.environ.get("PROXMOX_PASSWORD")
     if env_password:
         overrides["password"] = env_password
@@ -147,6 +153,10 @@ def _merge_config(args: argparse.Namespace) -> tuple[Credentials | None, dict[st
         overrides["password"] = args.password
     if args.password_stdin:
         overrides["password"] = sys.stdin.readline().rstrip("\n")
+    if args.password or args.password_stdin:
+        # An explicit password replaces the saved token. Without this, the token
+        # was used, and sent to the server of --url.
+        overrides["api_token_id"] = overrides["api_token_secret"] = None
     if args.api_token:
         parts = args.api_token.split("=", 1)
         if len(parts) == 2:
@@ -172,7 +182,9 @@ def _merge_config(args: argparse.Namespace) -> tuple[Credentials | None, dict[st
 def _build_client(overrides: dict[str, Any], args: argparse.Namespace) -> ProxmoxClient:
     """Build a ProxmoxClient from merged config overrides."""
     if not overrides["url"]:
-        raise ConfigError("No Proxmox URL configured. Use --url or run 'proxmox auth login'.")
+        raise ConfigError(
+            "No Proxmox URL configured. Run 'proxmox auth setup', set PROXMOX_URL, or use --url."
+        )
 
     auth_mgr = AuthManager()
 
@@ -233,7 +245,7 @@ GLOBAL_FLAGS_WITH_VALUE = {"--url", "--username", "--password", "--api-token", "
 RESOURCES = {
     "acl", "api", "auth", "backup", "ceph", "vm", "node", "pool",
     "container", "storage", "cluster", "completion", "task", "user",
-    "role", "network", "update",
+    "role", "network", "update", "skill",
 }
 
 # Global flags safe to relocate before the resource. `--timeout` is excluded:
@@ -419,7 +431,7 @@ def main(argv: list[str] | None = None) -> None:
 
     try:
         # These commands don't need a pre-built client:
-        #   - completion / update           : self-contained
+        #   - completion / update / skill   : self-contained
         #   - auth status (no --permissions): reads config file only
         #   - auth setup (manual/ssh/--auto): bootstraps credentials itself;
         #     only --via api needs an existing admin token/client.
@@ -434,6 +446,7 @@ def main(argv: list[str] | None = None) -> None:
         if (
             args.resource == "completion"
             or args.resource == "update"
+            or args.resource == "skill"
             or auth_setup_no_client
             or (
                 args.resource == "auth"

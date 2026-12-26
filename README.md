@@ -4,6 +4,14 @@ A CLI tool to interact with [Proxmox VE](https://www.proxmox.com/) nodes and clu
 
 Designed to be easy for humans (table output, ergonomic flags) and AI agents (structured JSON, strict exit codes, `--dry-run`). Provides a higher-level abstraction over the raw Proxmox API.
 
+**Let an agent help, without giving it root:** a token with its own limited roles, `--dry-run` to preview every change, and backups that the default token cannot delete.
+
+```bash
+uv tool install proxcli
+proxmox auth setup       # create the limited token
+proxmox skill install    # teach Claude Code to use it (--agent codex, --agent all)
+```
+
 ## Installation
 
 Requires Python 3.10+ and [uv](https://docs.astral.sh/uv/).
@@ -124,9 +132,16 @@ For password auth, use `"auth_method": "password"` with a `"password"` field ins
 proxmox --url https://other-pve:8006 --username admin@pam --password pass123 vm list
 ```
 
-### Environment variable
+### Environment variables
 
 ```bash
+export PROXMOX_URL=https://pve:8006
+export PROXMOX_TOKEN_ID='root@pam!proxcli'
+export PROXMOX_TOKEN_SECRET=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+export PROXMOX_VERIFY_TLS=false   # only for a self-signed certificate
+proxmox vm list
+
+# Or with a password
 export PROXMOX_PASSWORD=mysecret
 proxmox vm list --username root@pam --url https://pve:8006
 ```

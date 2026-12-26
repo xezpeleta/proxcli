@@ -282,9 +282,8 @@ proxmox vm create \
 
 Upload the snippet first:
 ```bash
-proxmox storage upload \
-  --node sanmarko --storage local --content-type snippets \
-  --file user-data.yaml
+# The Proxmox API does not accept snippets, so copy the file to the node
+scp user-data.yaml root@sanmarko:/var/lib/vz/snippets/
 ```
 
 Example `user-data.yaml`:

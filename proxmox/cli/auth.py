@@ -388,7 +388,7 @@ def _auth_status(args: argparse.Namespace, client: ProxmoxClient | None = None) 
         "username": creds.username,
         "auth_method": creds.auth_method.value,
         "verify_tls": creds.verify_tls,
-        "config_file": str(found_path) if found_path else "unknown",
+        "config_file": str(found_path) if found_path else "none (environment variables)",
     }
 
     if client is not None and args.permissions:

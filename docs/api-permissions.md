@@ -278,7 +278,7 @@ cloud-init, and starting it:
 Check your current effective permissions:
 
 ```bash
-proxmox auth permissions
+proxmox auth status --permissions
 ```
 
 Or test a specific action with dry-run:
@@ -347,7 +347,7 @@ pveum acl list | grep "$UG"
 
 Then write the new token's secret into `~/.config/proxmox-cli/credentials.json`
 (`api_token_id: vmanager`, `api_token_secret: <captured secret>`) and run
-`proxmox auth status` / `proxmox auth permissions` to confirm.
+`proxmox auth status` / `proxmox auth status --permissions` to confirm.
 
 > **UI equivalent** (Datacenter → Permissions → Add → API Token Permission):
 > Path `/sdn` may not appear as a selectable node in the path tree — only its

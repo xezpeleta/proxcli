@@ -24,7 +24,7 @@ from proxmox.client.client import ProxmoxClient
 SCHEMA = json.loads((Path(__file__).parent / "schema" / "pve_api.json").read_text())["paths"]
 
 # These do not call the API through the client, or take any path from the user
-SKIPPED = {"api", "auth", "completion", "update"}
+SKIPPED = {"api", "auth", "completion", "skill", "update"}
 
 UPID = "UPID:pve01:00000001:00000001:00000001:x:100:root@pam:"
 VALUES = {

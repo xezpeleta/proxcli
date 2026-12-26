@@ -35,9 +35,9 @@ function Hero() {
             <SplitFlapAgent />
           </div>
           <p className="text-lg md:text-xl text-muted max-w-2xl mb-8 leading-relaxed">
-            Automate every corner of your Proxmox cluster from the terminal.
-            A sandbox your AI agent can trust, and production deployments
-            you can rely on.
+            Manage Proxmox VE from the terminal, or let your AI agent do it
+            without giving it root: a token with limited roles, a preview of
+            every change, and backups it cannot delete.
             <code className="text-tertiary font-mono mx-1">uv tool install proxcli</code>
             and you&apos;re ready to go.
           </p>
@@ -124,6 +124,11 @@ function Card({ icon: Icon, title, children }) {
 function Features() {
   const features = [
     {
+      icon: Bot,
+      title: 'Works With Your AI Agent',
+      description: <><code className="font-mono text-tertiary bg-blue-50 px-1 rounded">proxmox skill install</code> teaches Claude Code, Codex and other agents to use it. Output is JSON by default, with strict exit codes.</>
+    },
+    {
       icon: Terminal,
       title: 'Familiar CLI Pattern',
       description: <><code className="font-mono text-tertiary bg-blue-50 px-1 rounded">proxmox vm list</code>, <code className="font-mono text-tertiary bg-blue-50 px-1 rounded">proxmox vm start 100</code> — a discoverable <code className="font-mono text-tertiary bg-blue-50 px-1 rounded">&lt;resource&gt; &lt;action&gt;</code> interface that feels like docker or kubectl.</>
@@ -132,11 +137,6 @@ function Features() {
       icon: Key,
       title: 'Least-Privilege by Default',
       description: <><code className="font-mono text-tertiary bg-blue-50 px-1 rounded">auth setup</code> prints the exact <code className="font-mono text-tertiary bg-blue-50 px-1 rounded">pveum</code>/<code className="font-mono text-tertiary bg-blue-50 px-1 rounded">pvesh</code> commands to mint a scoped token with five dedicated <code className="font-mono text-tertiary bg-blue-50 px-1 rounded">proxcli-*</code> roles — no SSH required. Add <code className="font-mono text-tertiary bg-blue-50 px-1 rounded">--auto</code> to run them over SSH, and <code className="font-mono text-tertiary bg-blue-50 px-1 rounded">auth check</code> to verify effective privileges live.</>
-    },
-    {
-      icon: Bot,
-      title: 'AI Agent Native',
-      description: <>Default JSON output, strict exit codes, and <code className="font-mono text-tertiary bg-blue-50 px-1 rounded">--dry-run</code> mode make it ideal for LLM-powered infrastructure management.</>
     },
     {
       icon: FileCode,
@@ -199,6 +199,56 @@ function Features() {
   )
 }
 
+function AgentSafety() {
+  const points = [
+    {
+      icon: Key,
+      title: 'Not root',
+      text: 'auth setup creates a token with its own limited roles. The agent never needs the root password or a shell on the node.',
+    },
+    {
+      icon: Eye,
+      title: 'See it first',
+      text: '--dry-run prints the exact API request and sends nothing, so you or the agent can check a change before it happens.',
+    },
+    {
+      icon: Shield,
+      title: 'Backups stay safe',
+      text: 'With the default roles, Proxmox itself refuses to delete backups, whatever the agent tries.',
+    },
+    {
+      icon: Check,
+      title: 'Checked against the API',
+      text: 'The tests check every resource command and its flags against the official Proxmox VE 9.3 API schema.',
+    },
+  ]
+
+  return (
+    <section id="agents" className="py-24">
+      <div className="max-w-7xl mx-auto px-6">
+        <SectionTitle icon={Bot}>Let an agent help, without giving it root</SectionTitle>
+        <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6 mb-10">
+          {points.map((p) => (
+            <Card key={p.title} icon={p.icon} title={p.title}>{p.text}</Card>
+          ))}
+        </div>
+        <div className="max-w-3xl mx-auto">
+          <CodeBlock code={`# Create the limited token (prints the commands to run on a node)
+proxmox auth setup
+
+# Teach your agent: Claude Code by default, or --agent codex, or --agent all
+proxmox skill install`} />
+          <p className="text-secondary text-sm mt-4 text-center">
+            The default token can still stop and delete guests. Remove{' '}
+            <code className="font-mono text-xs">VM.PowerMgmt</code> and{' '}
+            <code className="font-mono text-xs">VM.Allocate</code> from the role if your agent should not.
+          </p>
+        </div>
+      </div>
+    </section>
+  )
+}
+
 function QuickStart() {
   return (
     <section id="quickstart" className="py-24">
@@ -223,7 +273,10 @@ proxmox auth setup --host pve.example.com
 # Or set environment variables:
 export PROXMOX_URL=https://pve.example.com:8006
 export PROXMOX_TOKEN_ID=root@pam!proxcli
-export PROXMOX_TOKEN_SECRET=deadbeef-...`} />
+export PROXMOX_TOKEN_SECRET=deadbeef-...
+
+# Optional: teach your AI agent to use proxcli
+proxmox skill install`} />
           </div>
           <div>
             <h3 className="text-lg font-semibold text-primary mb-3 flex items-center gap-2">
@@ -385,7 +438,7 @@ function OutputFormats() {
 
 function Stats() {
   const stats = [
-    { label: 'CLI Resources', value: '17', icon: Terminal },
+    { label: 'CLI Resources', value: '18', icon: Terminal },
     { label: 'Python Version', value: '3.10+', icon: Code2 },
     { label: 'Runtime Deps', value: '4', icon: Database },
     { label: 'Install Time', value: '≤60s', icon: Clock },
@@ -512,6 +565,12 @@ function CommandReference() {
       examples: ['proxmox pool list', 'proxmox pool create webservers --comment "Web tier"']
     },
     {
+      resource: 'skill',
+      icon: Bot,
+      desc: 'Teach an AI agent to use proxcli',
+      examples: ['proxmox skill install', 'proxmox skill install --agent all', 'proxmox skill show']
+    },
+    {
       resource: 'auth',
       icon: Key,
       desc: 'Auth context, role setup, and permission checking',
@@ -605,6 +664,7 @@ function NavBar() {
             proxcli
           </a>
           <div className="hidden md:flex items-center gap-6 text-sm">
+            <a href="#agents" className="text-muted hover:text-white transition-colors">AI Agents</a>
             <a href="#features" className="text-muted hover:text-white transition-colors">Features</a>
             <a href="#quickstart" className="text-muted hover:text-white transition-colors">Quick Start</a>
             <a href="#/docs" className="text-muted hover:text-white transition-colors">Docs</a>
@@ -623,6 +683,7 @@ function LandingPage() {
     <div className="min-h-screen bg-surface">
       <NavBar />
       <Hero />
+      <AgentSafety />
       <Features />
       <Stats />
       <QuickStart />
