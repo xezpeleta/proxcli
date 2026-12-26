@@ -43,6 +43,7 @@ RESPONSES = {
         {"type": "qemu", "vmid": 100, "node": "pve01"},
         {"type": "storage", "storage": "local", "node": "pve01"},
     ],
+    "/nodes/pve01/query-oci-repo-tags": ["latest"],
     "/nodes/pve01/qemu/100/agent/exec": {"pid": 1},
     "/nodes/pve01/qemu/100/agent/exec-status": {"exited": 1},
     "/nodes/pve01/qemu/100/config": {"citype": "nocloud", "scsi0": "local:1"},

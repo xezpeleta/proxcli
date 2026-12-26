@@ -5,6 +5,27 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.25.0] - 2026-12-26
+
+Support for new features of Proxmox VE 9.x.
+
+### Added
+- **`cluster ha rules`** — `list` (with `--type` and `--resource`) and `show`.
+  HA rules replace HA groups since Proxmox VE 9.0. Read-only, as the other HA
+  commands.
+- **`storage oci pull` and `storage oci tags`** — get OCI images from a registry
+  to create containers (Proxmox VE 9.1+). They need `Sys.AccessNetwork`, which
+  the default roles do not include; see `docs/api-permissions.md`.
+- **`backup restore --force`** — restore over an existing guest, and
+  **`--allow-identity-mismatch`** to do it also when the backup is of another
+  guest, which Proxmox VE 9.3 refuses otherwise.
+- **`auth setup --expire-days`** — create a token that expires. The API token
+  policy of Proxmox VE 9.3 can require it.
+
+### Fixed
+- `auth setup --auto` shows why Proxmox refused to create the token, and ends
+  with 1 when the setup is not complete. It hid the error and ended with 0.
+
 ## [0.24.2] - 2026-12-26
 
 All the commands are now tested against the API schema of Proxmox VE 9.3.

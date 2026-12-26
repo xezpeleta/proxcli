@@ -165,6 +165,7 @@ proxmox auth status --permissions  # + effective permissions from API
 proxmox auth setup             # Default: print pveum/pvesh commands to run on a node (no SSH needed)
 proxmox auth setup --auto --host pve01  # Run automatically over SSH as root@pam (writes credentials.json)
 proxmox auth setup --dry-run   # Preview the commands without changing anything
+proxmox auth setup --auto --host pve01 --expire-days 90   # Token that expires (a cluster policy may require it)
 proxmox auth check             # Live permission test table (39 checks)
 ```
 
@@ -343,6 +344,8 @@ proxmox storage show <storage>
 proxmox storage content <storage> [--node <node>]
 proxmox storage status <storage> [--node <node>]   # usage stats
 proxmox storage upload --node <node> --storage <storage> --file <path> [--content-type iso|vztmpl|import]
+proxmox storage oci tags docker.io/library/nginx --node <node>                                 # PVE 9.1+
+proxmox storage oci pull docker.io/library/nginx:latest --node <node> --storage <storage> [--wait]
 ```
 
 ### Network
@@ -412,7 +415,9 @@ proxmox cluster ha status                     # current HA service status
 proxmox cluster ha config                     # HA resources and rules
 proxmox cluster ha resources list             # HA-managed VMs/containers
 proxmox cluster ha resources show vm:100       # resource detail (sid = vm:ID or ct:ID)
-proxmox cluster ha groups list                # HA node groups
+proxmox cluster ha rules list [--type node-affinity|resource-affinity] [--resource vm:100]   # affinity rules (PVE 9+)
+proxmox cluster ha rules show <rule>
+proxmox cluster ha groups list                # HA node groups (PVE 8; rules replace them in PVE 9)
 proxmox cluster ha groups show <group>
 
 # Software-Defined Networking (read-only — apply/create omitted for safety)

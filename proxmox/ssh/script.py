@@ -41,6 +41,8 @@ class SetupSpec:
         regenerate: If True and the token already exists, rotate its secret.
             If False and the token exists, report ``TOKEN_EXISTS`` (the secret
             cannot be recovered — Proxmox stores it once).
+        expire_days: Days until the token expires; None keeps the Proxmox
+            default (the expiration of the user, which is usually none).
         roles: Mapping of role name -> privilege string (comma-separated).
         acls: Ordered list of ``(path, role)`` pairs to bind the token to.
     """
@@ -49,6 +51,7 @@ class SetupSpec:
     token_name: str
     privsep: bool = True
     regenerate: bool = False
+    expire_days: int | None = None
     roles: dict[str, str] = field(default_factory=dict)
     acls: list[tuple[str, str]] = field(default_factory=list)
 
@@ -78,6 +81,12 @@ def generate_setup_script(spec: SetupSpec) -> str:
     a(f"PRIVSEP={_sh('1' if spec.privsep else '0')}")
     a(f"REGENERATE={_sh('1' if spec.regenerate else '0')}")
     a('UG="${PVE_USER}!${TOKEN}"')
+    a("# Optional expiration date, by the clock of this node")
+    if spec.expire_days:
+        a(f'EXPIRE=(--expire "$(( $(date +%s) + {int(spec.expire_days)} * 86400 ))")')
+    else:
+        a("EXPIRE=()")
+    a("ERR=$(mktemp); trap 'rm -f \"$ERR\"' EXIT")
     a("")
     a('# Emit a parseable result line consumed by proxcli.')
     a('ok() { printf "PROXCLI:%s\\n" "$1"; }')
@@ -129,23 +138,23 @@ def generate_setup_script(spec: SetupSpec) -> str:
     a('TOKEN_PATH="/access/users/${PVE_USER}/token/${TOKEN}"')
     a('if pvesh get "$TOKEN_PATH" >/dev/null 2>&1; then')
     a('  if [ "$REGENERATE" = "1" ]; then')
-    a('    OUT=$(pvesh set "$TOKEN_PATH" --regenerate 1 --output-format json 2>/dev/null) || true')
+    a('    OUT=$(pvesh set "$TOKEN_PATH" --regenerate 1 ${EXPIRE[@]+"${EXPIRE[@]}"} --output-format json 2>"$ERR") || true')
     a('    SECRET=$(_extract_secret "$OUT")')
     a('    if [ -n "$SECRET" ]; then')
     a('      ok "TOKEN_REGENERATED:${UG}"; ok "TOKEN_SECRET:${SECRET}"')
     a("    else")
-    a('      ok "TOKEN_REGEN_FAILED:${UG}"')
+    a('      ok "TOKEN_REGEN_FAILED:${UG}"; ok "TOKEN_ERROR:$(tr "\\n" " " <"$ERR")"')
     a("    fi")
     a("  else")
     a('    ok "TOKEN_EXISTS:${UG}"')
     a("  fi")
     a("else")
-    a('  OUT=$(pvesh create "$TOKEN_PATH" --privsep "$PRIVSEP" --output-format json 2>/dev/null) || true')
+    a('  OUT=$(pvesh create "$TOKEN_PATH" --privsep "$PRIVSEP" ${EXPIRE[@]+"${EXPIRE[@]}"} --output-format json 2>"$ERR") || true')
     a('  SECRET=$(_extract_secret "$OUT")')
     a('  if [ -n "$SECRET" ]; then')
     a('    ok "TOKEN_CREATED:${UG}"; ok "TOKEN_SECRET:${SECRET}"')
     a("  else")
-    a('    ok "TOKEN_CREATE_FAILED:${UG}"')
+    a('    ok "TOKEN_CREATE_FAILED:${UG}"; ok "TOKEN_ERROR:$(tr "\\n" " " <"$ERR")"')
     a("  fi")
     a("fi")
     a("")
@@ -190,6 +199,9 @@ def generate_manual_commands(spec: SetupSpec) -> str:
     ug = f"{spec.pve_user}!{spec.token_name}"
     token_path = f"/access/users/{spec.pve_user}/token/{spec.token_name}"
     privsep = "1" if spec.privsep else "0"
+    expire = ""
+    if spec.expire_days:
+        expire = f' --expire "$(( $(date +%s) + {int(spec.expire_days)} * 86400 ))"'
 
     lines: list[str] = []
     a = lines.append
@@ -211,11 +223,11 @@ def generate_manual_commands(spec: SetupSpec) -> str:
     a("#    that is your one-time token secret (shown only here; copy it).")
     if spec.regenerate:
         a("#    Rotating an existing token's secret:")
-        a(f"pvesh set {_sh(token_path)} --regenerate 1 --output-format json")
+        a(f"pvesh set {_sh(token_path)} --regenerate 1{expire} --output-format json")
     else:
-        a(f"pvesh create {_sh(token_path)} --privsep {privsep} --output-format json")
+        a(f"pvesh create {_sh(token_path)} --privsep {privsep}{expire} --output-format json")
         a("#    If the token already exists and you want a new secret, use instead:")
-        a(f"#    pvesh set {_sh(token_path)} --regenerate 1 --output-format json")
+        a(f"#    pvesh set {_sh(token_path)} --regenerate 1{expire} --output-format json")
     a("")
     a("# 3. Bind each role to the token on the right ACL path.")
     a("")

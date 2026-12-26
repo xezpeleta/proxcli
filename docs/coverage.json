@@ -134,14 +134,16 @@
   {
     "category": "Storage",
     "icon": "HardDrive",
-    "total": 5,
-    "done": 5,
+    "total": 7,
+    "done": 7,
     "groups": [
-      { "name": "Ops", "done": 5, "total": 5, "items": [
+      { "name": "Ops", "done": 7, "total": 7, "items": [
         {"name": "list", "status": "done"},
         {"name": "show", "status": "done"},
         {"name": "content", "status": "done"},
         {"name": "upload", "status": "done"},
+        {"name": "oci pull", "status": "done"},
+        {"name": "oci tags", "status": "done"},
         {"name": "status", "status": "done"}
       ]}
     ]
@@ -149,8 +151,8 @@
   {
     "category": "Cluster",
     "icon": "Globe",
-    "total": 29,
-    "done": 29,
+    "total": 31,
+    "done": 31,
     "groups": [
       { "name": "Core", "done": 3, "total": 3, "items": [
         {"name": "status", "status": "done"},
@@ -167,11 +169,13 @@
         {"name": "aliases CRUD", "status": "done"},
         {"name": "ipsets CRUD", "status": "done"}
       ]},
-      { "name": "High Availability (read-only)", "done": 6, "total": 6, "items": [
+      { "name": "High Availability (read-only)", "done": 8, "total": 8, "items": [
         {"name": "ha status", "status": "done"},
         {"name": "ha config", "status": "done"},
         {"name": "ha resources list", "status": "done"},
         {"name": "ha resources show", "status": "done"},
+        {"name": "ha rules list", "status": "done"},
+        {"name": "ha rules show", "status": "done"},
         {"name": "ha groups list", "status": "done"},
         {"name": "ha groups show", "status": "done"}
       ]},

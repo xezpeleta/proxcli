@@ -39,6 +39,7 @@ class SetupResult:
     token_ug: str | None = None
     token_status: str = "unknown"  # created|exists|regenerated|create_failed|regen_failed
     token_secret: str | None = None
+    token_error: str | None = None  # why Proxmox refused to create or rotate it
     acls_set: list[str] = field(default_factory=list)
     acl_failures: list[str] = field(default_factory=list)
     done: bool = False
@@ -47,7 +48,16 @@ class SetupResult:
     @property
     def ok(self) -> bool:
         """True if the script finished and nothing failed."""
-        return self.done and not self.role_failures and not self.acl_failures
+        return (
+            self.done
+            and not self.token_failed
+            and not self.role_failures
+            and not self.acl_failures
+        )
+
+    @property
+    def token_failed(self) -> bool:
+        return self.token_status in ("create_failed", "regen_failed")
 
     def to_dict(self) -> dict:
         return {
@@ -58,6 +68,7 @@ class SetupResult:
                 "user_token": self.token_ug,
                 "status": self.token_status,
                 "secret": self.token_secret,
+                **({"error": self.token_error} if self.token_error else {}),
             },
             "acls_set": self.acls_set,
             "acl_failures": self.acl_failures,
@@ -111,6 +122,8 @@ def parse_setup_output(stdout: str) -> SetupResult:
             # The secret is everything after "TOKEN_SECRET:" (secrets may
             # theoretically contain colons, so do not split further).
             res.token_secret = body[len("TOKEN_SECRET:"):] if "TOKEN_SECRET:" in body else None
+        elif event == "TOKEN_ERROR":
+            res.token_error = body[len("TOKEN_ERROR:"):].strip() or None
         elif event == "ACL_SET":
             res.acls_set.append(parts[1] if len(parts) > 1 else "?")
         elif event == "ACL_FAILED":
